@@ -1,0 +1,54 @@
+name: Build HAVIK PRX
+on: [push, workflow_dispatch]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install LLVM
+        run: sudo apt-get update && sudo apt-get install -y clang lld
+      - name: Get OpenOrbis toolchain
+        run: |
+          curl -fsSL https://github.com/illusion0001/OpenOrbis-PS4-Toolchain/releases/latest/download/toolchain.tar.gz | tar xz
+          echo "OO_PS4_TOOLCHAIN=$PWD/OpenOrbis/PS4Toolchain" >> "$GITHUB_ENV"
+      - name: Get Dear ImGui v1.92.9
+        run: |
+          git clone --depth 1 --branch v1.92.9 https://github.com/ocornut/imgui.git imgui
+      - name: Build PRX
+        run: make
+      - name: Upload PRX
+        uses: actions/upload-artifact@v4
+        with:
+          name: HAVIK-Stage1-PRX
+          path: build/menu.prx
+          if-no-files-found: error
+
+  opengnm-link-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install LLVM
+        run: sudo apt-get update && sudo apt-get install -y clang lld llvm
+      - name: Get OpenOrbis toolchain
+        run: |
+          curl -fsSL https://github.com/illusion0001/OpenOrbis-PS4-Toolchain/releases/latest/download/toolchain.tar.gz | tar xz
+          echo "OO_PS4_TOOLCHAIN=$PWD/OpenOrbis/PS4Toolchain" >> "$GITHUB_ENV"
+      - name: Build OpenGNM (pinned)
+        run: |
+          git clone https://github.com/PS4-OpenGNM/opengnm.git
+          cd opengnm
+          git checkout 4b295ca54c82c83acf308d1c646a2dfa9ae57350
+          cp config.orbis.mak config.mak
+          make
+      - name: Link every OpenGNM object
+        run: |
+          LIB=$(find "$PWD/opengnm" -name libopengnm.a | head -n1)
+          test -n "$LIB"
+          TC="$OO_PS4_TOOLCHAIN"
+          FLAGS="--target=x86_64-pc-freebsd12-elf -fPIC -isysroot $TC -isystem $TC/include"
+          clang $FLAGS -c crt/crtprx.c -o crt.o
+          clang $FLAGS -c smoke/smoke.c -o smoke.o
+          ld.lld -m elf_x86_64 -pie --script "$TC/link.x" -e _init --eh-frame-hdr \
+            crt.o smoke.o --whole-archive "$LIB" --no-whole-archive \
+            -L"$TC/lib" -lSceGnmDriver -lSceVideoOut -lkernel -lc -o smoke.elf
