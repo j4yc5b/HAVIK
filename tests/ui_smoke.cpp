@@ -1,4 +1,5 @@
 #include <cstdio>
+#include <limits>
 #include "imgui.h"
 #include "havik_ui.h"
 #include "havik_draw_data.h"
@@ -14,9 +15,13 @@ static bool InspectPacket(const HavikRenderer::DrawPacket& packet, void* userDat
     if (packet.kind == HavikRenderer::PacketKind::Draw) {
         ++state->draws;
         if (!packet.list || !packet.command || !packet.vertices || !packet.indices ||
-            packet.elementCount == 0 ||
+            packet.elementCount == 0 || (packet.elementCount % 3u) != 0u ||
             packet.indexOffset + packet.elementCount > static_cast<unsigned int>(packet.indexCount) ||
             packet.vertexOffset >= static_cast<unsigned int>(packet.vertexCount) ||
+            packet.framebufferClipRect.x < 0.0f ||
+            packet.framebufferClipRect.y < 0.0f ||
+            packet.framebufferClipRect.z > 1920.0f ||
+            packet.framebufferClipRect.w > 1080.0f ||
             packet.framebufferClipRect.z < packet.framebufferClipRect.x ||
             packet.framebufferClipRect.w < packet.framebufferClipRect.y)
             state->valid = false;
@@ -52,7 +57,7 @@ int main() {
     HavikUI::Render();
     ImGui::Render();
 
-    const ImDrawData* drawData = ImGui::GetDrawData();
+    ImDrawData* drawData = ImGui::GetDrawData();
     const int lists = drawData ? drawData->CmdLists.Size : -1;
     const int vertices = drawData ? drawData->TotalVtxCount : -1;
 
@@ -63,6 +68,17 @@ int main() {
     const bool visited = HavikRenderer::VisitDrawData(
         drawData, InspectPacket, &visit, &frame, &stats);
 
+    bool malformedRejected = false;
+    if (drawData && drawData->CmdLists.Size > 0 &&
+        drawData->CmdLists[0]->CmdBuffer.Size > 0) {
+        ImDrawCmd* firstCommand = &drawData->CmdLists[0]->CmdBuffer[0];
+        const unsigned int savedOffset = firstCommand->IdxOffset;
+        firstCommand->IdxOffset = std::numeric_limits<unsigned int>::max();
+        malformedRejected = !HavikRenderer::VisitDrawData(
+            drawData, nullptr, nullptr, nullptr, nullptr);
+        firstCommand->IdxOffset = savedOffset;
+    }
+
     std::printf("HAVIK UI metrics: atlas=%dx%d lists=%d vertices=%d indices=%d packets=%d draws=%d\n",
                 width, height, lists, vertices,
                 drawData ? drawData->TotalIdxCount : -1,
@@ -70,7 +86,7 @@ int main() {
 
     if (!pixels || width <= 0 || height <= 0 ||
         !drawData || lists <= 0 || vertices <= 0 ||
-        !visited || !visit.valid || visit.draws <= 0 ||
+        !visited || !visit.valid || visit.draws <= 0 || !malformedRejected ||
         frame.displaySize.x != 1920.0f || frame.displaySize.y != 1080.0f ||
         stats.totalIndexCount <= 0) {
         std::fprintf(stderr, "HAVIK UI smoke test failed: invalid or unusable draw packets\n");
@@ -78,7 +94,7 @@ int main() {
         return 1;
     }
 
-    std::printf("HAVIK UI draw-packet test passed\n");
+    std::printf("HAVIK UI draw-packet test passed; malformed packet rejected\n");
     ImGui::DestroyContext();
     return 0;
 }

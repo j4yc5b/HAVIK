@@ -1,6 +1,15 @@
 #include "havik_draw_data.h"
 
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <limits>
+
 namespace HavikRenderer {
+
+static bool IsFinite(float value) {
+    return std::isfinite(value);
+}
 
 bool VisitDrawData(const ImDrawData* drawData,
                    PacketVisitor visitor,
@@ -11,10 +20,27 @@ bool VisitDrawData(const ImDrawData* drawData,
         drawData->TotalVtxCount < 0 || drawData->TotalIdxCount < 0)
         return false;
 
+    const ImVec2 displayPos = drawData->DisplayPos;
+    const ImVec2 displaySize = drawData->DisplaySize;
+    const ImVec2 framebufferScale = drawData->FramebufferScale;
+
+    if (!IsFinite(displayPos.x) || !IsFinite(displayPos.y) ||
+        !IsFinite(displaySize.x) || !IsFinite(displaySize.y) ||
+        !IsFinite(framebufferScale.x) || !IsFinite(framebufferScale.y) ||
+        displaySize.x <= 0.0f || displaySize.y <= 0.0f ||
+        framebufferScale.x <= 0.0f || framebufferScale.y <= 0.0f)
+        return false;
+
+    const float framebufferWidth = displaySize.x * framebufferScale.x;
+    const float framebufferHeight = displaySize.y * framebufferScale.y;
+    if (!IsFinite(framebufferWidth) || !IsFinite(framebufferHeight) ||
+        framebufferWidth <= 0.0f || framebufferHeight <= 0.0f)
+        return false;
+
     FrameInfo frame = {};
-    frame.displayPosition = drawData->DisplayPos;
-    frame.displaySize = drawData->DisplaySize;
-    frame.framebufferScale = drawData->FramebufferScale;
+    frame.displayPosition = displayPos;
+    frame.displaySize = displaySize;
+    frame.framebufferScale = framebufferScale;
     frame.listCount = drawData->CmdLists.Size;
     frame.totalVertexCount = drawData->TotalVtxCount;
     frame.totalIndexCount = drawData->TotalIdxCount;
@@ -27,6 +53,9 @@ bool VisitDrawData(const ImDrawData* drawData,
     if (frameInfo)
         *frameInfo = frame;
 
+    int64_t observedVertices = 0;
+    int64_t observedIndices = 0;
+
     for (int listIndex = 0; listIndex < drawData->CmdLists.Size; ++listIndex) {
         const ImDrawList* list = drawData->CmdLists[listIndex];
         if (!list)
@@ -35,6 +64,12 @@ bool VisitDrawData(const ImDrawData* drawData,
         const int vertexCount = list->VtxBuffer.Size;
         const int indexCount = list->IdxBuffer.Size;
         if (vertexCount < 0 || indexCount < 0)
+            return false;
+
+        observedVertices += vertexCount;
+        observedIndices += indexCount;
+        if (observedVertices > std::numeric_limits<int>::max() ||
+            observedIndices > std::numeric_limits<int>::max())
             return false;
 
         for (int commandIndex = 0; commandIndex < list->CmdBuffer.Size; ++commandIndex) {
@@ -64,25 +99,40 @@ bool VisitDrawData(const ImDrawData* drawData,
             } else {
                 if (command->IdxOffset > static_cast<unsigned int>(indexCount) ||
                     command->ElemCount > static_cast<unsigned int>(indexCount) - command->IdxOffset ||
+                    command->VtxOffset > static_cast<unsigned int>(vertexCount) ||
                     (command->ElemCount > 0 &&
                      command->VtxOffset >= static_cast<unsigned int>(vertexCount)) ||
-                    command->VtxOffset > static_cast<unsigned int>(vertexCount))
+                    (command->ElemCount % 3u) != 0u)
                     return false;
 
                 for (unsigned int i = 0; i < command->ElemCount; ++i) {
                     const unsigned int referencedIndex =
                         static_cast<unsigned int>(list->IdxBuffer[command->IdxOffset + i]);
-                    if (referencedIndex > static_cast<unsigned int>(vertexCount) -
-                                              command->VtxOffset - 1u)
+                    if (referencedIndex >=
+                        static_cast<unsigned int>(vertexCount) - command->VtxOffset)
                         return false;
                 }
 
+                const ImVec4 clip = command->ClipRect;
+                if (!IsFinite(clip.x) || !IsFinite(clip.y) ||
+                    !IsFinite(clip.z) || !IsFinite(clip.w) ||
+                    clip.z < clip.x || clip.w < clip.y)
+                    return false;
+
+                const float left = (clip.x - displayPos.x) * framebufferScale.x;
+                const float top = (clip.y - displayPos.y) * framebufferScale.y;
+                const float right = (clip.z - displayPos.x) * framebufferScale.x;
+                const float bottom = (clip.w - displayPos.y) * framebufferScale.y;
+                if (!IsFinite(left) || !IsFinite(top) ||
+                    !IsFinite(right) || !IsFinite(bottom))
+                    return false;
+
                 packet.kind = PacketKind::Draw;
                 packet.framebufferClipRect = ImVec4(
-                    (command->ClipRect.x - drawData->DisplayPos.x) * drawData->FramebufferScale.x,
-                    (command->ClipRect.y - drawData->DisplayPos.y) * drawData->FramebufferScale.y,
-                    (command->ClipRect.z - drawData->DisplayPos.x) * drawData->FramebufferScale.x,
-                    (command->ClipRect.w - drawData->DisplayPos.y) * drawData->FramebufferScale.y);
+                    std::max(0.0f, std::min(left, framebufferWidth)),
+                    std::max(0.0f, std::min(top, framebufferHeight)),
+                    std::max(0.0f, std::min(right, framebufferWidth)),
+                    std::max(0.0f, std::min(bottom, framebufferHeight)));
                 ++result.drawPacketCount;
             }
 
@@ -94,6 +144,10 @@ bool VisitDrawData(const ImDrawData* drawData,
             }
         }
     }
+
+    if (observedVertices != drawData->TotalVtxCount ||
+        observedIndices != drawData->TotalIdxCount)
+        return false;
 
     if (stats)
         *stats = result;
