@@ -64,6 +64,8 @@ bool VisitDrawData(const ImDrawData* drawData,
             } else {
                 if (command->IdxOffset > static_cast<unsigned int>(indexCount) ||
                     command->ElemCount > static_cast<unsigned int>(indexCount) - command->IdxOffset ||
+                    (command->ElemCount > 0 &&
+                     command->VtxOffset >= static_cast<unsigned int>(vertexCount)) ||
                     command->VtxOffset > static_cast<unsigned int>(vertexCount))
                     return false;
 
