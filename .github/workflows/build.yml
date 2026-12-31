@@ -21,8 +21,7 @@ jobs:
           curl -fsSL https://github.com/illusion0001/OpenOrbis-PS4-Toolchain/releases/latest/download/toolchain.tar.gz | tar xz
           echo "OO_PS4_TOOLCHAIN=$PWD/OpenOrbis/PS4Toolchain" >> "$GITHUB_ENV"
       - name: Get Dear ImGui v1.92.9
-        run: |
-          git clone --depth 1 --branch v1.92.9 https://github.com/ocornut/imgui.git imgui
+        run: git clone --depth 1 --branch v1.92.9 https://github.com/ocornut/imgui.git imgui
       - name: Build HAVIK.prx
         run: make
       - name: Verify release payload
@@ -52,7 +51,7 @@ jobs:
         run: |
           test -s release/HAVIK.prx
           test "$(find release -maxdepth 1 -type f | wc -l)" -eq 1
-          test "$(find release -maxdepth 1 -type f -printf '%f\\n')" = "HAVIK.prx"
+          test "$(basename "$(find release -maxdepth 1 -type f)")" = "HAVIK.prx"
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -71,8 +70,7 @@ jobs:
           curl -fsSL https://github.com/illusion0001/OpenOrbis-PS4-Toolchain/releases/latest/download/toolchain.tar.gz | tar xz
           echo "OO_PS4_TOOLCHAIN=$PWD/OpenOrbis/PS4Toolchain" >> "$GITHUB_ENV"
       - name: Get Dear ImGui v1.92.9
-        run: |
-          git clone --depth 1 --branch v1.92.9 https://github.com/ocornut/imgui.git imgui
+        run: git clone --depth 1 --branch v1.92.9 https://github.com/ocornut/imgui.git imgui
       - name: Build OpenGNM (pinned)
         run: |
           git clone https://github.com/PS4-OpenGNM/opengnm.git
