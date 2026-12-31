@@ -7,7 +7,7 @@ CFLAGS  := --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -isysroot $(TC
 CXXFLAGS:= --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -fno-exceptions -fno-rtti -fno-threadsafe-statics -O2 -isysroot $(TC) -isystem $(TC)/include/c++/v1 -isystem $(TC)/include -Isource -Iimgui $(DEFS)
 # Dear ImGui's core references libc symbols such as __assert_fail and localtime_r.
 LDFLAGS := -m elf_x86_64 -pie --script $(TC)/link.x -e _init --eh-frame-hdr -L$(TC)/lib -lc -lkernel -lSceLibcInternal
-SRC     := source/main.cpp source/havik_ui.cpp imgui/imgui.cpp imgui/imgui_draw.cpp imgui/imgui_tables.cpp imgui/imgui_widgets.cpp
+SRC     := source/main.cpp source/havik_ui.cpp source/havik_draw_data.cpp imgui/imgui.cpp imgui/imgui_draw.cpp imgui/imgui_tables.cpp imgui/imgui_widgets.cpp
 OBJ     := $(addprefix build/,$(notdir $(SRC:.cpp=.o))) build/crtprx.o
 vpath %.cpp source imgui
 

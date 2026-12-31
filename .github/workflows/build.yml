@@ -67,10 +67,10 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y g++
       - name: Get Dear ImGui v1.92.9
         run: git clone --depth 1 --branch v1.92.9 https://github.com/ocornut/imgui.git imgui
-      - name: Build and run UI draw-data smoke test
+      - name: Build and run UI draw-packet test
         run: |
           g++ -std=c++17 -O2 -Iimgui -Isource \
-            tests/ui_smoke.cpp source/havik_ui.cpp \
+            tests/ui_smoke.cpp source/havik_ui.cpp source/havik_draw_data.cpp \
             imgui/imgui.cpp imgui/imgui_draw.cpp imgui/imgui_tables.cpp imgui/imgui_widgets.cpp \
             -o ui-smoke
           ./ui-smoke
