@@ -17,6 +17,11 @@ jobs:
           git clone --depth 1 --branch v1.92.9 https://github.com/ocornut/imgui.git imgui
       - name: Build PRX
         run: make
+      - name: Verify PRX output
+        run: |
+          test -s build/menu.prx
+          file build/menu.prx
+          ls -lh build/menu.prx
       - name: Upload PRX
         uses: actions/upload-artifact@v4
         with:
@@ -40,15 +45,16 @@ jobs:
           cd opengnm
           git checkout 4b295ca54c82c83acf308d1c646a2dfa9ae57350
           cp config.orbis.mak config.mak
-          make
+          # GNU make has a built-in CC=cc, so config's CC?=clang does not override it.
+          make CC=clang
       - name: Link every OpenGNM object
         run: |
           LIB=$(find "$PWD/opengnm" -name libopengnm.a | head -n1)
           test -n "$LIB"
           TC="$OO_PS4_TOOLCHAIN"
-          FLAGS="--target=x86_64-pc-freebsd12-elf -fPIC -isysroot $TC -isystem $TC/include"
+          FLAGS="--target=x86_64-ps4-elf -fPIC -isysroot $TC -isystem $TC/include"
           clang $FLAGS -c crt/crtprx.c -o crt.o
           clang $FLAGS -c smoke/smoke.c -o smoke.o
           ld.lld -m elf_x86_64 -pie --script "$TC/link.x" -e _init --eh-frame-hdr \
             crt.o smoke.o --whole-archive "$LIB" --no-whole-archive \
-            -L"$TC/lib" -lSceGnmDriver -lSceVideoOut -lkernel -lc -o smoke.elf
+            -L"$TC/lib" -lc -lkernel -lSceGnmDriver -lSceVideoOut -o smoke.elf
