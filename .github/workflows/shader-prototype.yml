@@ -1,6 +1,10 @@
 name: Validate HAVIK PS4 Pro shaders
 
 on:
+  push:
+    paths:
+      - 'shaders/**'
+      - '.github/workflows/shader-prototype.yml'
   workflow_dispatch:
 
 permissions:
