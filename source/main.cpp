@@ -42,7 +42,7 @@ static void* Worker(void*) {
     char message[160];
     snprintf(message, sizeof(message),
              "HAVIK UI core OK: %d lists, %d vertices, atlas %dx%d",
-             drawData ? drawData->CmdListsCount : 0,
+             drawData ? drawData->CmdLists.Size : 0,
              drawData ? drawData->TotalVtxCount : 0,
              width, height);
     Notify(message);

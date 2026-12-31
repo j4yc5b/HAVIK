@@ -29,13 +29,13 @@ int main() {
     ImGui::Render();
 
     const ImDrawData* drawData = ImGui::GetDrawData();
-    const int lists = drawData ? drawData->CmdListsCount : -1;
+    const int lists = drawData ? drawData->CmdLists.Size : -1;
     const int vertices = drawData ? drawData->TotalVtxCount : -1;
     std::printf("HAVIK UI metrics: pixels=%s atlas=%dx%d lists=%d vertices=%d\n",
                 pixels ? "yes" : "no", width, height, lists, vertices);
 
     if (!pixels || width <= 0 || height <= 0 ||
-        !drawData || drawData->CmdListsCount <= 0 || drawData->TotalVtxCount <= 0) {
+        !drawData || drawData->CmdLists.Size <= 0 || drawData->TotalVtxCount <= 0) {
         std::fprintf(stderr, "HAVIK UI smoke test failed: no usable draw data\n");
         ImGui::DestroyContext();
         return 1;
