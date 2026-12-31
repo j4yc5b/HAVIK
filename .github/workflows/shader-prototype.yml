@@ -49,7 +49,7 @@ jobs:
             -Isrc/compiler -Isrc/compiler/nir -Isrc/compiler/spirv \
             -Isrc/gallium/include -Isrc/mesa -Isrc/mesa/main -Isrc/util \
             -Icmd/psbc -Iinclude/mesa \
-            -D_XOPEN_SOURCE=500 -DUTIL_ARCH_LITTLE_ENDIAN=1 -DUTIL_ARCH_BIG_ENDIAN=0 \
+            -D_XOPEN_SOURCE=700 -DUTIL_ARCH_LITTLE_ENDIAN=1 -DUTIL_ARCH_BIG_ENDIAN=0 \
             -DHAVE_STRUCT_TIMESPEC=1 -DHAVE_PTHREAD=1 -Dalloca=__builtin_alloca
           CFLAGS=-std=gnu11 -Wall -O2 $(SHARED_FLAGS)
           CXXFLAGS=-std=c++17 -Wall -O2 $(SHARED_FLAGS)
