@@ -1,4 +1,4 @@
-// Stage 2: builds the HAVIK Dear ImGui interface and validates its draw data.
+// Stage 3: initializes the Dear ImGui UI core and polls the PS4 controller.
 // A PS4 graphics/presentation backend is still required for on-screen output.
 #include <stddef.h>
 #include <stdio.h>
@@ -6,6 +6,7 @@
 #include <orbis/libkernel.h>
 #include "imgui.h"
 #include "havik_ui.h"
+#include "havik_input.h"
 
 #define EXPORT __attribute__((visibility("default")))
 
@@ -53,9 +54,14 @@ extern "C" {
 EXPORT const char* g_pluginName = "HAVIK";
 EXPORT const char* g_pluginDesc = "Dear ImGui PS4 menu UI core";
 EXPORT const char* g_pluginAuth = "j4yc5b";
-EXPORT unsigned int g_pluginVersion = 0x00000200;
+EXPORT unsigned int g_pluginVersion = 0x00000300;
 
 EXPORT int plugin_load(int, const char**) {
+    if (HavikInput::Start())
+        Notify("HAVIK INPUT: polling thread started");
+    else
+        Notify("HAVIK INPUT: failed to start polling thread");
+
     OrbisPthread thread;
     if (scePthreadCreate(&thread, NULL, Worker, NULL, "havik_worker") == 0)
         scePthreadDetach(thread);
