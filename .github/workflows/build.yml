@@ -1,5 +1,13 @@
 name: Build HAVIK PRX
-on: [push, workflow_dispatch]
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -15,19 +23,42 @@ jobs:
       - name: Get Dear ImGui v1.92.9
         run: |
           git clone --depth 1 --branch v1.92.9 https://github.com/ocornut/imgui.git imgui
-      - name: Build PRX
+      - name: Build HAVIK.prx
         run: make
-      - name: Verify PRX output
+      - name: Verify release payload
         run: |
-          test -s build/menu.prx
-          file build/menu.prx
-          ls -lh build/menu.prx
-      - name: Upload PRX
+          test -s build/HAVIK.prx
+          file build/HAVIK.prx
+          ls -lh build/HAVIK.prx
+      - name: Upload HAVIK.prx artifact
         uses: actions/upload-artifact@v4
         with:
-          name: HAVIK-Stage1-PRX
-          path: build/menu.prx
+          name: HAVIK-PRX
+          path: build/HAVIK.prx
           if-no-files-found: error
+          compression-level: 0
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download HAVIK.prx artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: HAVIK-PRX
+          path: release
+      - name: Verify release contains only HAVIK.prx
+        run: |
+          test -s release/HAVIK.prx
+          test "$(find release -maxdepth 1 -type f | wc -l)" -eq 1
+          test "$(find release -maxdepth 1 -type f -printf '%f\\n')" = "HAVIK.prx"
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release/HAVIK.prx
+          fail_on_unmatched_files: true
+          generate_release_notes: true
 
   opengnm-link-test:
     runs-on: ubuntu-latest
@@ -48,7 +79,6 @@ jobs:
           cd opengnm
           git checkout 4b295ca54c82c83acf308d1c646a2dfa9ae57350
           cp config.orbis.mak config.mak
-          # GNU make has a built-in CC=cc, so config's CC?=clang does not override it.
           make CC=clang
       - name: Compile and link OpenGNM renderer API probe
         run: |

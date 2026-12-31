@@ -11,7 +11,7 @@ SRC     := source/main.cpp source/havik_ui.cpp source/havik_draw_data.cpp imgui/
 OBJ     := $(addprefix build/,$(notdir $(SRC:.cpp=.o))) build/crtprx.o
 vpath %.cpp source imgui
 
-all: build/menu.prx
+all: build/HAVIK.prx
 
 build:
 	mkdir -p build
@@ -22,9 +22,9 @@ build/%.o: %.cpp | build
 build/crtprx.o: crt/crtprx.c | build
 	$(CC) $(CFLAGS) -c $< -o $@
 
-build/menu.prx: $(OBJ)
-	$(LD) $(OBJ) -o build/menu.elf $(LDFLAGS)
-	$(TC)/bin/linux/create-fself -in=build/menu.elf -out=build/menu.oelf --lib=build/menu.prx --paid 0x3800000000000011
+build/HAVIK.prx: $(OBJ)
+	$(LD) $(OBJ) -o build/HAVIK.elf $(LDFLAGS)
+	$(TC)/bin/linux/create-fself -in=build/HAVIK.elf -out=build/HAVIK.oelf --lib=build/HAVIK.prx --paid 0x3800000000000011
 
 clean:
 	rm -rf build
