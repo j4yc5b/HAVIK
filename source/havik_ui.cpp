@@ -5,7 +5,7 @@ namespace {
     int g_selectedTab = 0;
 
     const char* kTabs[] = {
-        "Home", "Player", "Vehicle", "Weapons", "Recovery",
+        "Home", "Player", "Vehicle", "World", "Recovery",
         "Teleport", "Misc", "Settings", "Testing"
     };
 

@@ -58,3 +58,19 @@ jobs:
           ld.lld -m elf_x86_64 -pie --script "$TC/link.x" -e _init --eh-frame-hdr \
             crt.o smoke.o --whole-archive "$LIB" --no-whole-archive \
             -L"$TC/lib" -lc -lkernel -lSceGnmDriver -lSceVideoOut -o smoke.elf
+
+  ui-host-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install host compiler
+        run: sudo apt-get update && sudo apt-get install -y g++
+      - name: Get Dear ImGui v1.92.9
+        run: git clone --depth 1 --branch v1.92.9 https://github.com/ocornut/imgui.git imgui
+      - name: Build and run UI draw-data smoke test
+        run: |
+          g++ -std=c++17 -O2 -Iimgui -Isource \
+            tests/ui_smoke.cpp source/havik_ui.cpp \
+            imgui/imgui.cpp imgui/imgui_draw.cpp imgui/imgui_tables.cpp imgui/imgui_widgets.cpp \
+            -o ui-smoke
+          ./ui-smoke
