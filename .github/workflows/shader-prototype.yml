@@ -68,6 +68,8 @@ jobs:
           test -s src/util/shader_stats.h
           python3 src/compiler/builtin_types_h.py src/compiler/builtin_types.h
           test -s src/compiler/builtin_types.h
+          python3 src/vulkan/util/vk_struct_type_cast_gen.py --xml src/vulkan/registry/vk.xml --out src/vulkan/util/vk_struct_type_cast.h --beta false
+          test -s src/vulkan/util/vk_struct_type_cast.h
       - name: Build opengnm-psbc host compiler
         working-directory: ../opengnm-psbc
         run: make -j2
