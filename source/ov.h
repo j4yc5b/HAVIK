@@ -2,8 +2,9 @@
 #pragma once
 #include <stdint.h>
 #include <stddef.h>
-#define OV_LOG "/data/HAVIK.log"
+#define OV_LOG "/data/HAVIK/logs/HAVIK.log"
 struct ImDrawData;
+void OvInitStorage();
 void OvLog(const char* fmt, ...);
 void OvInstallCrashLog();
 void OvNotify(const char* fmt, ...);
