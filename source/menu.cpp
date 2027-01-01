@@ -86,6 +86,38 @@ static float g_subSliders[12][kSubItemCount] = { {0,0,0,0.50f,0,0.75f} };
 static float g_subSliderAnim[12][kSubItemCount] = { {0,0,0,0.50f,0,0.75f} };
 static float g_viewScroll = 0.0f;
 static int g_configSlot = 0;
+static char g_moneyAmount[24] = "0";
+static uint16_t g_imeText[16] = {};
+static bool g_imeActive = false;
+struct HavikImeSetting {
+    uint32_t userId;
+    int32_t type;
+    uint64_t supportedLanguages;
+    int32_t enterLabel;
+    int32_t inputMethod;
+    void* filter;
+    uint32_t option;
+    uint32_t maxTextLength;
+    uint16_t* inputTextBuffer;
+    float posx, posy;
+    int32_t horizontalAlignment, verticalAlignment;
+    const uint16_t* placeholder;
+    const uint16_t* title;
+    int8_t reserved[16];
+};
+struct HavikImeResult { int32_t endstatus; int8_t reserved[12]; };
+typedef int32_t (*HavikImeInitFn)(const HavikImeSetting*, void*);
+typedef int32_t (*HavikImeStatusFn)();
+typedef int32_t (*HavikImeResultFn)(HavikImeResult*);
+typedef int32_t (*HavikImeTermFn)();
+typedef int32_t (*HavikCommonInitFn)();
+typedef int32_t (*HavikGetUserFn)(int32_t*);
+static HavikImeInitFn g_imeInit = nullptr;
+static HavikImeStatusFn g_imeStatus = nullptr;
+static HavikImeResultFn g_imeGetResult = nullptr;
+static HavikImeTermFn g_imeTerm = nullptr;
+static HavikGetUserFn g_getForegroundUser = nullptr;
+static bool g_commonDialogInitAttempted = false;
 static float g_toastDuration = 3.2f;
 static uint64_t g_optionsDownAt = 0;
 static bool g_optionsTracking = false, g_optionsLongFired = false;
@@ -246,6 +278,100 @@ static void DrawKeyboard(ImDrawList* dl, float x, float y, float w) {
         dl->AddText(ImVec2(kx+5,ky+5),i==g_keyboardSel?C(255,255,255):C(205,190,218),label);
     }
     dl->AddText(ImVec2(px+12,py+180),C(166,148,187),"D-PAD MOVE   X TYPE   TRIANGLE DELETE   SQUARE DONE");
+}
+
+
+static bool ResolveNativeIme() {
+    if (!g_imeInit) g_imeInit = (HavikImeInitFn)OvResolve("libSceImeDialog", "sceImeDialogInit");
+    if (!g_imeStatus) g_imeStatus = (HavikImeStatusFn)OvResolve("libSceImeDialog", "sceImeDialogGetStatus");
+    if (!g_imeGetResult) g_imeGetResult = (HavikImeResultFn)OvResolve("libSceImeDialog", "sceImeDialogGetResult");
+    if (!g_imeTerm) g_imeTerm = (HavikImeTermFn)OvResolve("libSceImeDialog", "sceImeDialogTerm");
+    if (!g_getForegroundUser) g_getForegroundUser = (HavikGetUserFn)OvResolve("libSceUserService", "sceUserServiceGetForegroundUser");
+    if (!g_commonDialogInitAttempted) {
+        g_commonDialogInitAttempted = true;
+        HavikCommonInitFn commonInit = (HavikCommonInitFn)OvResolve("libSceCommonDialog", "sceCommonDialogInitialize");
+        if (commonInit) {
+            const int32_t rc = commonInit();
+            OvLog("[HAVIK][IME] common dialog init rc=%d", rc);
+        } else {
+            OvLog("[HAVIK][IME] common dialog init symbol unavailable");
+        }
+    }
+    return g_imeInit && g_imeStatus && g_imeGetResult && g_imeTerm && g_getForegroundUser;
+}
+static void OpenAmountKeyboard() {
+    if (g_imeActive) return;
+    if (!ResolveNativeIme()) {
+        OvNotify("PS4 keyboard API unavailable");
+        OvLog("[HAVIK][IME] required IME symbols unavailable");
+        return;
+    }
+    int32_t userId = 0;
+    if (g_getForegroundUser(&userId) < 0 || userId <= 0) {
+        OvNotify("Could not identify PS4 user");
+        OvLog("[HAVIK][IME] foreground user lookup failed");
+        return;
+    }
+    memset(g_imeText, 0, sizeof(g_imeText));
+    size_t n = strlen(g_moneyAmount);
+    if (n > 10) n = 10;
+    for (size_t i = 0; i < n; ++i) g_imeText[i] = (uint16_t)g_moneyAmount[i];
+    static const uint16_t title[] = {'E','n','t','e','r',' ','a','m','o','u','n','t',0};
+    static const uint16_t placeholder[] = {'0',0};
+    HavikImeSetting setting = {};
+    setting.userId = (uint32_t)userId;
+    setting.type = 4; // ORBIS_TYPE_NUMBER
+    setting.enterLabel = 0;
+    setting.maxTextLength = 10;
+    setting.inputTextBuffer = g_imeText;
+    setting.posx = 960.0f;
+    setting.posy = 540.0f;
+    setting.horizontalAlignment = 1;
+    setting.verticalAlignment = 1;
+    setting.placeholder = placeholder;
+    setting.title = title;
+    const int32_t rc = g_imeInit(&setting, nullptr);
+    if (rc < 0) {
+        OvNotify("Could not open PS4 keyboard (%d)", rc);
+        OvLog("[HAVIK][IME] sceImeDialogInit failed rc=%d", rc);
+        return;
+    }
+    g_imeActive = true;
+    OvNotify("PS4 keyboard opened");
+    OvLog("[HAVIK][IME] numeric keyboard opened");
+}
+static bool PollAmountKeyboard() {
+    if (!g_imeActive || !g_imeStatus) return false;
+    const int32_t status = g_imeStatus();
+    if (status == 1) return true; // ORBIS_DIALOG_STATUS_RUNNING
+    if (status != 2) return true; // wait for a stable STOPPED state
+    HavikImeResult result = {};
+    const int32_t resultRc = g_imeGetResult(&result);
+    if (resultRc >= 0 && result.endstatus == 0) {
+        char parsed[24] = {};
+        size_t out = 0;
+        bool valid = true;
+        for (size_t i = 0; i < 16 && g_imeText[i]; ++i) {
+            const uint16_t ch = g_imeText[i];
+            if (ch < '0' || ch > '9' || out >= 10) { valid = false; break; }
+            parsed[out++] = (char)ch;
+        }
+        if (valid && out > 0) {
+            parsed[out] = 0;
+            strncpy(g_moneyAmount, parsed, sizeof(g_moneyAmount)-1);
+            OvNotify("Amount entered: %s", g_moneyAmount);
+            OvLog("[HAVIK][IME] numeric input accepted (%u digits)", (unsigned)out);
+        } else {
+            OvNotify("Amount cancelled or invalid");
+            OvLog("[HAVIK][IME] numeric input rejected");
+        }
+    } else {
+        OvNotify("Amount entry cancelled");
+        OvLog("[HAVIK][IME] dialog cancelled rc=%d status=%d", resultRc, result.endstatus);
+    }
+    g_imeTerm();
+    g_imeActive = false;
+    return true;
 }
 
 static uint32_t NavigationRepeat(uint32_t buttons, uint32_t pressed) {
@@ -425,9 +551,14 @@ static void DrawSubmenu(ImDrawList* dl, const ImVec2& menuPos, float menuW, floa
             dl->AddRectFilled(ra,rb,C(88,43,126,(int)(210*g_subAnim)),3.5f*scale);
             dl->AddRect(ra,rb,C(184,126,226,(int)(150*g_subAnim)),3.5f*scale,0,0.8f*scale);
         }
+        const char* rowLabel = (drawPage==6 && i==4) ? "Money amount" : kSubLabels[i];
         dl->AddText(ImVec2(px+14.0f*scale,ry+7.0f*scale),
-            C(i==g_subSel?255:213,i==g_subSel?250:205,i==g_subSel?255:222,alpha),kSubLabels[i]);
-        if(i==3 || i==5) {
+            C(i==g_subSel?255:213,i==g_subSel?250:205,i==g_subSel?255:222,alpha),rowLabel);
+        if(drawPage==6 && i==4) {
+            const ImVec2 valueSize=ImGui::CalcTextSize(g_moneyAmount);
+            dl->AddText(ImVec2(px+panelW-valueSize.x-13.0f*scale,ry+7.0f*scale),
+                C(220,180,255,alpha),g_moneyAmount);
+        } else if(i==3 || i==5) {
             const float trackW=58.0f*scale, trackH=3.0f*scale;
             const float tx=px+panelW-trackW-12.0f*scale, ty=ry+20.0f*scale;
             dl->AddRectFilled(ImVec2(tx,ty),ImVec2(tx+trackW,ty+trackH),C(67,55,78,alpha),1.5f*scale);
@@ -678,6 +809,7 @@ void Init() {
     LoadConfig(true);
     g_toastDuration=g_selectors[PAGE_SETTINGS][5]==0?2.0f:g_selectors[PAGE_SETTINGS][5]==1?3.2f:5.0f;
     OvLog("[HAVIK] UI context ready");
+    ResolveNativeIme();
 }
 bool IsOpen(){return g_open;}
 void SetFps(float fps){g_fps=fps;}
@@ -697,6 +829,11 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t,bool touchActive,uint16_t touchX
     const uint32_t pressed=buttons&~prev;
     const uint32_t nav=NavigationRepeat(buttons,pressed);
     g_prevButtons=buttons;
+
+    if (g_imeActive) {
+        PollAmountKeyboard();
+        return 0xFFFFFFFFu;
+    }
 
     if(!g_open) {
         const uint32_t combo=OV_BTN_DOWN|OV_BTN_CROSS;
@@ -799,6 +936,10 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t,bool touchActive,uint16_t touchX
     }
 
     if(g_submenu>=0) {
+        if(g_submenu==6 && g_subSel==4 && (pressed&OV_BTN_SQUARE)) {
+            OpenAmountKeyboard();
+            return 0xFFFFFFFFu;
+        }
         if(nav&OV_BTN_DOWN) g_subSel=(g_subSel+1)%kSubItemCount;
         else if(nav&OV_BTN_UP) g_subSel=(g_subSel+kSubItemCount-1)%kSubItemCount;
         if(nav&OV_BTN_LEFT) {
@@ -807,6 +948,10 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t,bool touchActive,uint16_t touchX
             if(g_subSel==3||g_subSel==5) { float& v=g_subSliders[g_submenu][g_subSel]; v=fminf(1.0f,v+0.05f); }
         }
         if(pressed&OV_BTN_CROSS) {
+            if(g_submenu==6 && g_subSel==4) {
+                OpenAmountKeyboard();
+                return 0xFFFFFFFFu;
+            }
             if(g_subSel!=3&&g_subSel!=5) g_subValues[g_submenu][g_subSel]=!g_subValues[g_submenu][g_subSel];
         }
     } else {
