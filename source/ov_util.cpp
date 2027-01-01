@@ -22,6 +22,7 @@ void OvInitStorage() {
         "/data/HAVIK/lua",
         "/data/HAVIK/favorites",
         "/data/HAVIK/vehicles",
+        "/data/HAVIK/outfits",
         "/data/HAVIK/cache"
     };
     bool ok = true;
