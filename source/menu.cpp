@@ -96,14 +96,19 @@ static void SaveConfig() {
     cfg.page = g_page;
     int fd = sceKernelOpen("/data/HAVIK.cfg", 0x601, 0777);
     if (fd < 0) { OvNotify("Could not save HAVIK config"); return; }
-    const int n = (int)sceKernelWrite(fd, &cfg, sizeof(cfg));
+    int written=0;
+    while(written<(int)sizeof(cfg)) {
+        const int n=(int)sceKernelWrite(fd,((const char*)&cfg)+written,(int)sizeof(cfg)-written);
+        if(n<=0) break;
+        written+=n;
+    }
     sceKernelClose(fd);
-    OvNotify(n == (int)sizeof(cfg) ? "HAVIK config saved" : "Config save incomplete");
+    OvNotify(written == (int)sizeof(cfg) ? "HAVIK config saved" : "Config save incomplete");
 }
-static void LoadConfig() {
+static void LoadConfig(bool quiet=false) {
     HavikConfig cfg = {};
     int fd = sceKernelOpen("/data/HAVIK.cfg", 0, 0);
-    if (fd < 0) { OvNotify("No saved HAVIK config found"); return; }
+    if (fd < 0) { if(!quiet) OvNotify("No saved HAVIK config found"); return; }
     const int n = (int)sceKernelRead(fd, &cfg, sizeof(cfg));
     sceKernelClose(fd);
     if (n != (int)sizeof(cfg) || memcmp(cfg.magic, "HAVIKQ1", 7) || cfg.version != 1) {
@@ -114,7 +119,7 @@ static void LoadConfig() {
     memcpy(g_selectors, cfg.selectors, sizeof(g_selectors));
     memcpy(g_favorites, cfg.favorites, sizeof(g_favorites));
     memcpy(g_lastSel, cfg.lastSel, sizeof(g_lastSel));
-    for(int p=0;p<PAGE_COUNT;p++) { if(g_lastSel[p]<0||g_lastSel[p]>=12) g_lastSel[p]=0; for(int i=0;i<12;i++) { if(g_sliders[p][i]<0.0f) g_sliders[p][i]=0.0f; if(g_sliders[p][i]>1.0f) g_sliders[p][i]=1.0f; const int maxChoice=(p==PAGE_SETTINGS&&(i==1||i==5))?4:3; if(g_selectors[p][i]<0||g_selectors[p][i]>=maxChoice) g_selectors[p][i]=0; } }
+    for(int p=0;p<PAGE_COUNT;p++) { if(g_lastSel[p]<0||g_lastSel[p]>=12) g_lastSel[p]=0; for(int i=0;i<12;i++) { if(g_sliders[p][i]<0.0f) g_sliders[p][i]=0.0f; if(g_sliders[p][i]>1.0f) g_sliders[p][i]=1.0f; const int maxChoice=(p==PAGE_SETTINGS&&i==1)?4:3; if(g_selectors[p][i]<0||g_selectors[p][i]>=maxChoice) g_selectors[p][i]=0; } }
     if (cfg.page >= 0 && cfg.page < PAGE_COUNT) g_page = cfg.page;
     g_sel = g_lastSel[g_page];
     SyncRailToPage();
@@ -489,7 +494,10 @@ static void ResetPage(int page) {
     OvNotify("%s settings reset",kPages[page]);
 }
 static void ResetAll() {
-    for(int p=0;p<PAGE_COUNT;p++) ResetPage(p);
+    for(int p=0;p<PAGE_COUNT;p++) {
+        for(int i=0;i<12;i++) { g_values[p][i]=false; g_toggleAnim[p][i]=0.0f; g_sliders[p][i]=0.5f; g_selectors[p][i]=0; }
+        g_values[p][1]=true; g_values[p][4]=true; g_lastSel[p]=0;
+    }
     memset(g_favorites,0,sizeof(g_favorites));
     memset(g_recentPage,0,sizeof(g_recentPage)); memset(g_recentItem,0,sizeof(g_recentItem)); g_recentCount=0;
     g_page=PAGE_HOME; g_sel=0; g_viewMode=0; g_search[0]=0; SyncRailToPage();
@@ -541,7 +549,7 @@ void Init() {
     s.WindowRounding=11.0f; s.FrameRounding=5.0f; s.GrabRounding=5.0f;
     s.WindowPadding=ImVec2(0,0); s.Colors[ImGuiCol_WindowBg]=ImVec4(0.035f,0.025f,0.055f,0.96f);
     for(int p=0;p<PAGE_COUNT;p++) { g_sliders[p][7]=0.50f; g_values[p][1]=true; g_values[p][4]=true; for(int i=0;i<12;i++) g_toggleAnim[p][i]=g_values[p][i]?1.0f:0.0f; }
-    LoadConfig();
+    LoadConfig(true);
     g_toastDuration=g_selectors[PAGE_SETTINGS][5]==0?2.0f:g_selectors[PAGE_SETTINGS][5]==1?3.2f:5.0f;
     OvLog("[HAVIK] UI context ready");
 }
