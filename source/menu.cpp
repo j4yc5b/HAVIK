@@ -2,6 +2,7 @@
 // Renderer/GNM integration remains the known-good VansOverlay baseline.
 #include "ov.h"
 #include "ov_pad.h"
+#include "menu_icons.h"
 #include "../third_party/imgui/imgui.h"
 #include <orbis/libkernel.h>
 #include <string.h>
@@ -17,9 +18,9 @@ namespace {
 enum { PAGE_HOME, PAGE_SELF, PAGE_ONLINE, PAGE_VEHICLE, PAGE_WEAPON, PAGE_WORLD, PAGE_SETTINGS, PAGE_COUNT };
 static const char* kPages[PAGE_COUNT] = { "GENERAL", "SELF", "ONLINE", "VEHICLE", "WEAPON", "WORLD", "SETTINGS" };
 static const char* kTabLabels[PAGE_COUNT] = { "GEN", "SELF", "ONLINE", "VEH", "WEAP", "WORLD", "UI" };
-static const char* kRail[13] = { "H", "P", "S", "O", "V", "W", "A", "F", "G", "C", "T", "E", "?" };
+static const char* kRailNames[13] = { "Player", "Players", "Network", "Add Ped", "Vehicle", "Weapon", "Money", "Help", "Protection", "World", "Settings", "Console", "Add-ons" };
 // Quick rail shortcuts map onto the seven implemented top-level pages.
-static const int kRailPage[13] = { 0, 1, 1, 2, 3, 4, 5, 5, 0, 3, 6, 6, 6 };
+static const int kRailPage[13] = { 1, 2, 2, 1, 3, 4, 2, 6, 1, 5, 6, 6, 6 };
 static const char* kLabels[PAGE_COUNT][12] = {
  { "Welcome panel", "Show player card", "Compact layout", "Show status hints", "Accent animation", "Notification sounds", "Reset layout", "UI scale", "Show FPS", "Show controller hints", "Reduce motion", "Save interface" },
  { "Player information", "Show name", "Show rank", "Show session", "Movement section", "Appearance section", "Utility section", "Show coordinates", "Player card", "Highlight active page", "Compact labels", "Reset page" },
@@ -73,6 +74,19 @@ static void LockToast() { while (__sync_lock_test_and_set(&g_toastLock, 1)) {} }
 static void UnlockToast() { __sync_lock_release(&g_toastLock); }
 
 static ImU32 C(int r,int g,int b,int a=255) { return IM_COL32(r,g,b,a); }
+static void DrawRailIcon(ImDrawList* dl,int icon,ImVec2 center,float size,ImU32 color) {
+    if(icon<0 || icon>=13) return;
+    const float cell=size/16.0f, left=center.x-size*0.5f, top=center.y-size*0.5f;
+    for(int y=0;y<16;y++) {
+        const uint32_t bits=kHavikIconMasks[icon][y]; int x=0;
+        while(x<16) {
+            while(x<16 && !(bits&(1u<<x))) ++x;
+            const int start=x;
+            while(x<16 && (bits&(1u<<x))) ++x;
+            if(x>start) dl->AddRectFilled(ImVec2(left+start*cell,top+y*cell),ImVec2(left+x*cell,top+(y+1)*cell),color);
+        }
+    }
+}
 static void DrawCard(ImDrawList* dl, ImVec2 p, ImVec2 sz, const char* title, int first, int count, int page) {
     const ImU32 panel = C(21, 16, 34, 232);
     dl->AddRectFilled(ImVec2(p.x+2,p.y+3),ImVec2(p.x+sz.x+2,p.y+sz.y+3),C(5,3,10,125),8.0f);
@@ -150,8 +164,7 @@ static void DrawMenu(uint32_t w,uint32_t h) {
         const bool active=(i==g_railSel);
         dl->AddRectFilled(ImVec2(railX,iy),ImVec2(railX+31,iy+29),active?C(128,48,190,245):C(44,35,55,220),6.0f);
         if(active) dl->AddRect(ImVec2(railX,iy),ImVec2(railX+31,iy+29),g_railFocus?C(255,224,255):C(207,151,255),6.0f);
-        const ImVec2 ts=ImGui::CalcTextSize(kRail[i]);
-        dl->AddText(ImVec2(railX+15.5f-ts.x*0.5f,iy+6),active?C(255,255,255):C(188,177,202),kRail[i]);
+        DrawRailIcon(dl,i,ImVec2(railX+15.5f,iy+14.5f),18.0f,active?C(255,255,255):C(177,164,194));
     }
     dl->AddLine(ImVec2(p.x+49,p.y+68),ImVec2(p.x+49,p.y+mh-14),C(119,58,160,180),1.0f);
     // Horizontal tabs.
