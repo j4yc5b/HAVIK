@@ -69,6 +69,8 @@ static bool g_searchKeyboard = false;
 static int g_keyboardSel = 0;
 static float g_pageAnim = 1.0f;
 static float g_subAnim = 0.0f;
+static float g_viewScroll = 0.0f;
+static int g_configSlot = 0;
 static float g_toastDuration = 3.2f;
 static uint64_t g_optionsDownAt = 0;
 static bool g_optionsTracking = false, g_optionsLongFired = false;
@@ -83,18 +85,21 @@ struct HavikConfig {
     bool favorites[PAGE_COUNT][12];
     int lastSel[PAGE_COUNT];
     int page;
+    int profileSlot;
 };
 static void SaveConfig() {
     HavikConfig cfg = {};
-    memcpy(cfg.magic, "HAVIKQ1", 7);
-    cfg.version = 1;
+    memcpy(cfg.magic, "HAVIKQ2", 7);
+    cfg.version = 2;
     memcpy(cfg.values, g_values, sizeof(g_values));
     memcpy(cfg.sliders, g_sliders, sizeof(g_sliders));
     memcpy(cfg.selectors, g_selectors, sizeof(g_selectors));
     memcpy(cfg.favorites, g_favorites, sizeof(g_favorites));
     memcpy(cfg.lastSel, g_lastSel, sizeof(g_lastSel));
     cfg.page = g_page;
-    int fd = sceKernelOpen("/data/HAVIK.cfg", 0x601, 0777);
+    cfg.profileSlot = g_configSlot;
+    char configPath[40]; snprintf(configPath,sizeof(configPath),"/data/HAVIK_%d.cfg",g_configSlot+1);
+    int fd = sceKernelOpen(configPath, 0x601, 0777);
     if (fd < 0) { OvNotify("Could not save HAVIK config"); return; }
     int written=0;
     while(written<(int)sizeof(cfg)) {
@@ -107,11 +112,12 @@ static void SaveConfig() {
 }
 static void LoadConfig(bool quiet=false) {
     HavikConfig cfg = {};
-    int fd = sceKernelOpen("/data/HAVIK.cfg", 0, 0);
+    char configPath[40]; snprintf(configPath,sizeof(configPath),"/data/HAVIK_%d.cfg",g_configSlot+1);
+    int fd = sceKernelOpen(configPath, 0, 0);
     if (fd < 0) { if(!quiet) OvNotify("No saved HAVIK config found"); return; }
     const int n = (int)sceKernelRead(fd, &cfg, sizeof(cfg));
     sceKernelClose(fd);
-    if (n != (int)sizeof(cfg) || memcmp(cfg.magic, "HAVIKQ1", 7) || cfg.version != 1) {
+    if (n != (int)sizeof(cfg) || memcmp(cfg.magic, "HAVIKQ2", 7) || cfg.version != 2) {
         OvNotify("Saved config is invalid"); return;
     }
     memcpy(g_values, cfg.values, sizeof(g_values));
@@ -120,6 +126,7 @@ static void LoadConfig(bool quiet=false) {
     memcpy(g_favorites, cfg.favorites, sizeof(g_favorites));
     memcpy(g_lastSel, cfg.lastSel, sizeof(g_lastSel));
     for(int p=0;p<PAGE_COUNT;p++) { if(g_lastSel[p]<0||g_lastSel[p]>=12) g_lastSel[p]=0; for(int i=0;i<12;i++) { if(g_sliders[p][i]<0.0f) g_sliders[p][i]=0.0f; if(g_sliders[p][i]>1.0f) g_sliders[p][i]=1.0f; const int maxChoice=(p==PAGE_SETTINGS&&i==1)?4:3; if(g_selectors[p][i]<0||g_selectors[p][i]>=maxChoice) g_selectors[p][i]=0; } }
+    if(cfg.profileSlot>=0&&cfg.profileSlot<3) g_configSlot=cfg.profileSlot;
     if (cfg.page >= 0 && cfg.page < PAGE_COUNT) g_page = cfg.page;
     g_sel = g_lastSel[g_page];
     SyncRailToPage();
@@ -178,7 +185,9 @@ static void DrawViewList(ImDrawList* dl, float x, float y, float w, float h) {
         return;
     }
     const int visible=(int)((h-42.0f)/31.0f)>1?(int)((h-42.0f)/31.0f):1;
-    const int start=(g_sel>=visible)?g_sel-visible+1:0;
+    const float targetStart=(g_sel>=visible)?(float)(g_sel-visible+1):0.0f;
+    g_viewScroll+=(targetStart-g_viewScroll)*(1.0f-expf(ImGui::GetIO().DeltaTime*14.0f));
+    const int start=(int)(g_viewScroll+0.5f);
     for(int n=0;n<visible && start+n<g_viewCount;n++) {
         const int index=start+n, p=g_viewPage[index], item=g_viewItem[index];
         const float ry=y+32+n*31.0f;
@@ -415,7 +424,7 @@ static void DrawMenu(uint32_t w,uint32_t h) {
     if(g_submenu>=0) {
         const float subEase=g_subAnim*g_subAnim*(3.0f-2.0f*g_subAnim);
         const float sw=260.0f, sh=218.0f, sx=contentX+(contentW-sw)*0.5f, sy=contentY+(cardsAreaH-sh)*0.5f+(1.0f-subEase)*12.0f;
-        const char* actions[6]={"SAVE CONFIGURATION","LOAD CONFIGURATION","RESET THIS CATEGORY","RESET ALL PREFERENCES","CHANGE ACCENT COLOR","INCREASE MENU SCALE"};
+        const char* actions[6]={"SAVE PROFILE","LOAD PROFILE","RESET THIS CATEGORY","RESET ALL PREFERENCES","PREVIOUS PROFILE","NEXT PROFILE"};
         dl->AddRectFilled(ImVec2(sx,sy),ImVec2(sx+sw,sy+sh),C(12,8,20,250),8.0f);
         dl->AddRect(ImVec2(sx,sy),ImVec2(sx+sw,sy+sh),Accent(),8.0f,0,1.2f);
         dl->AddText(ImVec2(sx+13,sy+11),C(245,232,255,(int)(255*subEase)),kLabels[g_page][g_submenu]);
@@ -435,8 +444,8 @@ static void DrawMenu(uint32_t w,uint32_t h) {
     const float footerY=p.y+actualH-28.0f;
     dl->AddRectFilled(ImVec2(p.x+1,footerY),ImVec2(p.x+actualW-1,p.y+actualH-1),C(10,7,16,238),5.0f);
     dl->AddLine(ImVec2(contentX,footerY),ImVec2(p.x+actualW-11,footerY),C(128,62,163,165),1.0f);
-    char status[48]; snprintf(status,sizeof(status),"%.0f FPS",g_fps);
-    dl->AddText(ImVec2(p.x+actualW-57,footerY+9),C(168,151,185),status);
+    char status[64]; snprintf(status,sizeof(status),"%.0f FPS  |  P%d",g_fps,g_configSlot+1);
+    dl->AddText(ImVec2(p.x+actualW-100,footerY+9),C(168,151,185),status);
     char hint[144];
     if(g_searchKeyboard) snprintf(hint,sizeof(hint),"SEARCH KEYBOARD  |  X TYPE  |  TRIANGLE DELETE  |  SQUARE DONE");
     else if(g_viewMode) snprintf(hint,sizeof(hint),"UP/DOWN SELECT  |  X OPEN  |  R3 CHANGE VIEW  |  L3 FAVORITE");
@@ -486,6 +495,14 @@ static void DrawToast(uint32_t w) {
     dl->AddText(ImVec2(x+15,y+31),C(245,240,250,alpha),msg);
     dl->AddRectFilled(ImVec2(x+9,y+height-5),ImVec2(x+width-9,y+height-3),C(72,52,88,alpha),1.0f);
     dl->AddRectFilled(ImVec2(x+9,y+height-5),ImVec2(x+9+(width-18)*(1.0f-age/duration),y+height-3),Accent(alpha),1.0f);
+}
+static void ResetSetting(int page,int item) {
+    if(page<0||page>=PAGE_COUNT||item<0||item>=12) return;
+    g_values[page][item]=(item==1||item==4);
+    g_toggleAnim[page][item]=g_values[page][item]?1.0f:0.0f;
+    g_sliders[page][item]=0.5f;
+    g_selectors[page][item]=0;
+    OvNotify("%s reset",kLabels[page][item]);
 }
 static void ResetPage(int page) {
     if(page<0||page>=PAGE_COUNT) return;
@@ -627,13 +644,13 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t) {
         }
         return 0xFFFFFFFFu;
     }
-    if(pressed&OV_BTN_SQUARE) { g_viewMode=3; g_search[0]=0; g_searchKeyboard=true; g_keyboardSel=0; g_sel=0; return 0xFFFFFFFFu; }
+    if(pressed&OV_BTN_SQUARE) { g_viewMode=3; g_search[0]=0; g_searchKeyboard=true; g_keyboardSel=0; g_sel=0; g_viewScroll=0.0f; return 0xFFFFFFFFu; }
     if(pressed&OV_BTN_L3) {
         const int p=g_viewMode?g_viewPage[g_sel]:g_page, i=g_viewMode?g_viewItem[g_sel]:g_sel;
         if(!g_viewMode || g_viewCount>0) { g_favorites[p][i]=!g_favorites[p][i]; OvNotify(g_favorites[p][i]?"Added to favorites":"Removed from favorites"); }
         return 0xFFFFFFFFu;
     }
-    if(pressed&OV_BTN_R3) { g_viewMode=(g_viewMode+1)%3; g_sel=0; BuildView(); OvNotify(g_viewMode==1?"Favorites":g_viewMode==2?"Recently used":"Normal view"); return 0xFFFFFFFFu; }
+    if(pressed&OV_BTN_R3) { g_viewMode=(g_viewMode+1)%3; g_sel=0; g_viewScroll=0.0f; BuildView(); OvNotify(g_viewMode==1?"Favorites":g_viewMode==2?"Recently used":"Normal view"); return 0xFFFFFFFFu; }
     if(g_viewMode) {
         BuildView();
         if(nav&OV_BTN_DOWN) { if(g_viewCount) g_sel=(g_sel+1)%g_viewCount; }
@@ -654,8 +671,8 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t) {
             else if(g_subSel==1) LoadConfig();
             else if(g_subSel==2) ResetPage(g_page);
             else if(g_subSel==3) ResetAll();
-            else if(g_subSel==4) { g_selectors[PAGE_SETTINGS][1]=(g_selectors[PAGE_SETTINGS][1]+1)%4; OvNotify("Accent: %s",ThemeName()); }
-            else if(g_subSel==5) { g_sliders[PAGE_SETTINGS][7]+=0.05f; if(g_sliders[PAGE_SETTINGS][7]>1.0f) g_sliders[PAGE_SETTINGS][7]=1.0f; OvNotify("Menu scale: %d%%",(int)((0.85f+g_sliders[PAGE_SETTINGS][7]*0.30f)*100)); }
+            else if(g_subSel==4) { g_configSlot=(g_configSlot+2)%3; OvNotify("Profile %d selected",g_configSlot+1); }
+            else if(g_subSel==5) { g_configSlot=(g_configSlot+1)%3; OvNotify("Profile %d selected",g_configSlot+1); }
             g_submenu=-1; g_pageAnim=0.0f;
         }
         return 0xFFFFFFFFu;
@@ -688,6 +705,7 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t) {
         else if(nav&OV_BTN_RIGHT) column=(column+1)%columns;
         g_sel=column*rows+row;
     }
+    else if((buttons&(OV_BTN_L2|OV_BTN_R2))==(OV_BTN_L2|OV_BTN_R2) && (pressed&(OV_BTN_L2|OV_BTN_R2))) ResetSetting(g_page,g_sel);
     else if(pressed&OV_BTN_L2) Adjust(-1);
     else if(pressed&OV_BTN_R2) Adjust(+1);
     else if(pressed&OV_BTN_CROSS) {
