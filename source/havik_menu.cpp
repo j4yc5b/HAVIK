@@ -4,7 +4,7 @@
 #include "ov_pad.h"
 #include "havik_ui.h"
 #include "imgui.h"
-#include <time.h>
+#include <time.h> // Declare POSIX nanosleep before libc++ threading headers.
 #include <atomic>
 #include <stdint.h>
 #include <orbis/libkernel.h>
