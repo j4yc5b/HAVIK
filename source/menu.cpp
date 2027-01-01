@@ -38,6 +38,9 @@ static int g_submenu = -1;
 static int g_subSel = 0;
 static int g_railSel = 0;
 static bool g_railFocus = false;
+static int g_lastSel[PAGE_COUNT] = {};
+static uint32_t g_navHeldButton = 0;
+static uint64_t g_navNextAt = 0;
 static float g_fps = 0.0f;
 static uint32_t g_prevButtons = 0;
 static uint64_t g_circleDownAt = 0;
@@ -48,6 +51,16 @@ static char g_toast[160] = {};
 static uint64_t g_toastAt = 0;
 static volatile int g_toastLock = 0;
 static const char* kChoices[] = { "Default", "Compact", "Expanded" };
+static uint32_t NavigationRepeat(uint32_t buttons, uint32_t pressed) {
+    const uint32_t mask=OV_BTN_UP|OV_BTN_DOWN|OV_BTN_LEFT|OV_BTN_RIGHT;
+    const uint32_t held=buttons&mask;
+    const uint64_t now=sceKernelGetProcessTime();
+    if(!held) { g_navHeldButton=0; g_navNextAt=0; return 0; }
+    if(pressed&mask) { g_navHeldButton=held; g_navNextAt=now+300000; return pressed&mask; }
+    if(held!=g_navHeldButton) { g_navHeldButton=held; g_navNextAt=now+300000; return 0; }
+    if(now>=g_navNextAt) { g_navNextAt=now+110000; return held; }
+    return 0;
+}
 
 static void SyncRailToPage() {
     for(int i=0;i<13;i++) if(kRailPage[i]==g_page) { g_railSel=i; return; }
@@ -169,7 +182,8 @@ static void DrawMenu(uint32_t w,uint32_t h) {
     // Footer and status.
     dl->AddLine(ImVec2(contentX,p.y+mh-31),ImVec2(p.x+mw-13,p.y+mh-31),C(104,58,132,160));
     char status[80]; snprintf(status,sizeof(status),"HAVIK  |  %.0f FPS  |  L1/R1 CATEGORY  -  X SELECT",g_fps);
-    dl->AddText(ImVec2(contentX,p.y+mh-22),C(161,148,174),g_submenu>=0?"HAVIK  |  SUBMENU  |  CIRCLE BACK":(g_railFocus?"RAIL FOCUS  |  UP/DOWN MOVE  X OPEN  |  TRIANGLE RETURN": "D-PAD MOVE  |  L2/R2 ADJUST  |  TRIANGLE SIDEBAR"));
+    const char* hint=g_submenu>=0?"UP/DOWN MOVE  |  X SELECT  |  CIRCLE BACK":(g_railFocus?"SIDEBAR  |  UP/DOWN MOVE  |  X OPEN  |  TRIANGLE BACK":"UP/DOWN MOVE  |  LEFT/RIGHT PAGE  |  L2/R2 ADJUST");
+    dl->AddText(ImVec2(contentX,p.y+mh-22),C(161,148,174),hint);
     ImGui::End();
     ImGui::PopStyleColor();
     ImGui::PopStyleVar(4);
@@ -240,11 +254,12 @@ void Notify(const char* msg) {
 uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t) {
     const uint32_t prev=g_prevButtons;
     const uint32_t pressed=buttons&~prev;
+    const uint32_t nav=NavigationRepeat(buttons,pressed);
     g_prevButtons=buttons;
     if(!g_open) {
         const uint32_t combo=OV_BTN_R1|OV_BTN_R3;
         if((buttons&combo)==combo && (prev&combo)!=combo) {
-            g_open=true; g_sel=0; g_submenu=-1; g_subSel=0; SyncRailToPage(); g_railFocus=false; g_circleDownAt=0; g_circleTracking=false; g_circleLongFired=false;
+            g_open=true; g_sel=g_lastSel[g_page]; g_submenu=-1; g_subSel=0; SyncRailToPage(); g_railFocus=false; g_circleDownAt=0; g_circleTracking=false; g_circleLongFired=false;
             OvNotify("Menu opened");
             OvLog("[HAVIK] menu opened (R1 + R3)");
             return 0xFFFFFFFFu;
@@ -270,8 +285,8 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t) {
     }
     if(!g_open) return 0xFFFFFFFFu;
     if(g_submenu>=0) {
-        if(pressed&OV_BTN_DOWN) g_subSel=(g_subSel+1)%6;
-        else if(pressed&OV_BTN_UP) g_subSel=(g_subSel+5)%6;
+        if(nav&OV_BTN_DOWN) g_subSel=(g_subSel+1)%6;
+        else if(nav&OV_BTN_UP) g_subSel=(g_subSel+5)%6;
         else if(pressed&OV_BTN_CROSS) OvNotify("This submenu entry is not connected yet");
         return 0xFFFFFFFFu;
     }
@@ -283,29 +298,29 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t) {
         }
         OvNotify(g_railFocus?"Sidebar navigation":"Content navigation");
     }
-    else if(pressed&OV_BTN_L1) { g_page=(g_page+PAGE_COUNT-1)%PAGE_COUNT; g_sel=0; SyncRailToPage(); g_railFocus=false; OvNotify(kPages[g_page]); }
-    else if(pressed&OV_BTN_R1) { g_page=(g_page+1)%PAGE_COUNT; g_sel=0; SyncRailToPage(); g_railFocus=false; OvNotify(kPages[g_page]); }
+    else if(pressed&OV_BTN_L1) { g_lastSel[g_page]=g_sel; g_page=(g_page+PAGE_COUNT-1)%PAGE_COUNT; g_sel=g_lastSel[g_page]; SyncRailToPage(); g_railFocus=false; OvNotify(kPages[g_page]); }
+    else if(pressed&OV_BTN_R1) { g_lastSel[g_page]=g_sel; g_page=(g_page+1)%PAGE_COUNT; g_sel=g_lastSel[g_page]; SyncRailToPage(); g_railFocus=false; OvNotify(kPages[g_page]); }
     else if(g_railFocus) {
-        if(pressed&OV_BTN_DOWN) g_railSel=(g_railSel+1)%13;
-        else if(pressed&OV_BTN_UP) g_railSel=(g_railSel+12)%13;
+        if(nav&OV_BTN_DOWN) g_railSel=(g_railSel+1)%13;
+        else if(nav&OV_BTN_UP) g_railSel=(g_railSel+12)%13;
         else if(pressed&OV_BTN_CROSS) {
-            g_page=kRailPage[g_railSel]; g_sel=0; g_submenu=-1; g_railFocus=false;
+            g_lastSel[g_page]=g_sel; g_page=kRailPage[g_railSel]; g_sel=g_lastSel[g_page]; g_submenu=-1; g_railFocus=false;
             OvNotify(kPages[g_page]);
         }
     }
-    else if(pressed&OV_BTN_DOWN) {
+    else if(nav&OV_BTN_DOWN) {
         const int group=g_sel/3, row=g_sel%3;
         g_sel=group*3+(row+1)%3;
     }
-    else if(pressed&OV_BTN_UP) {
+    else if(nav&OV_BTN_UP) {
         const int group=g_sel/3, row=g_sel%3;
         g_sel=group*3+(row+2)%3;
     }
-    else if(pressed&OV_BTN_LEFT) {
+    else if(nav&OV_BTN_LEFT) {
         const int group=g_sel/3, row=g_sel%3;
         g_sel=(group^2)*3+row;
     }
-    else if(pressed&OV_BTN_RIGHT) {
+    else if(nav&OV_BTN_RIGHT) {
         const int group=g_sel/3, row=g_sel%3;
         g_sel=(group^2)*3+row;
     }
