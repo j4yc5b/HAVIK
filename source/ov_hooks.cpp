@@ -132,6 +132,7 @@ void* OvHookThread(void*) {
         { kVideo, "sceVideoOutRegisterBuffers" }, { kVideo, "sceVideoOutSubmitFlip" },
         { kPad, "scePadReadState" }, { kPad, "scePadRead" }, { kPad, "scePadReadExt" },
     };
+    OvInitStorage();
     OvInstallCrashLog();
     OvMenu::Init();
     int total = 0;
