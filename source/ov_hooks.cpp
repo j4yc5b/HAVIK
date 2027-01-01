@@ -154,7 +154,13 @@ void* OvHookThread(void*) {
         for (int i = 0; i < H_COUNT; ++i) { if (perFn[i]) mask |= 1u << i; if (g_real[i]) want |= 1u << i; }
         OvLog("[HOOK] +%d slot(s) at %d ms mask %x/%x counts %d %d %d %d %d %d %d %d %d",
               n, elapsed, mask, want, perFn[0], perFn[1], perFn[2], perFn[3], perFn[4], perFn[5], perFn[6], perFn[7], perFn[8]);
-        if (!announced) { announced = true; OvNotify("HAVIK is ready  |  D-pad Down + X opens menu"); }
+        const bool flipHooked = perFn[H_FLIP] > 0 || perFn[H_FLIPWL] > 0;
+        const bool padHooked = perFn[H_PADSTATE] > 0 || perFn[H_PADREAD] > 0 || perFn[H_PADREADEXT] > 0;
+        if (!announced && flipHooked && padHooked) {
+            announced = true;
+            OvNotify("HAVIK hooks ready  |  D-pad Down + X opens menu");
+            OvLog("[HAVIK] ready: display flip and controller hooks are active");
+        }
         if (mask == want && want) {
             OvLog("[Hooks] finished hooking game functions: %d hooked mask %x/%x", total, mask, want);
             break;
