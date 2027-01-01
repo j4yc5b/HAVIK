@@ -96,36 +96,37 @@ static void DrawCard(ImDrawList* dl, ImVec2 p, ImVec2 sz, const char* title, int
     dl->AddRectFilled(p, ImVec2(p.x+sz.x,p.y+31), C(55,24,82,210), 8.0f);
     dl->AddRectFilled(ImVec2(p.x,p.y+24), ImVec2(p.x+sz.x,p.y+31), C(55,24,82,210));
     dl->AddText(ImVec2(p.x+11,p.y+8), C(220,194,255), title);
-    const float rowH = 34.0f;
+    const float rowH = 27.0f;
     for (int i=0;i<count;i++) {
         const int idx=first+i;
-        const float y=p.y+37.0f+i*rowH;
+        const float y=p.y+31.0f+i*rowH;
         const bool selected=(idx==g_sel);
         if (selected) {
-            dl->AddRectFilled(ImVec2(p.x+5,y),ImVec2(p.x+sz.x-5,y+29),C(111,42,178,225),5.0f);
-            dl->AddRect(ImVec2(p.x+5,y),ImVec2(p.x+sz.x-5,y+29),C(196,130,246,170),5.0f);
-            dl->AddRectFilled(ImVec2(p.x+5,y+4),ImVec2(p.x+8,y+25),C(211,160,255),2.0f);
+            dl->AddRectFilled(ImVec2(p.x+4,y),ImVec2(p.x+sz.x-4,y+24),C(104,43,163,235),4.0f);
+            dl->AddRect(ImVec2(p.x+4,y),ImVec2(p.x+sz.x-4,y+24),C(205,151,255,190),4.0f);
+            dl->AddRectFilled(ImVec2(p.x+4,y+4),ImVec2(p.x+7,y+20),C(222,177,255),2.0f);
         }
-        dl->AddText(ImVec2(p.x+14,y+8), selected?C(255,255,255):C(210,204,220), kLabels[page][idx]);
-        const float vx=p.x+sz.x-78;
+        const char* label=kLabels[page][idx];
+        char compact[40]; strncpy(compact,label,sizeof(compact)-1); compact[sizeof(compact)-1]=0;
+        if(strlen(compact)>19) compact[18]='\0';
+        dl->AddText(ImVec2(p.x+10,y+6), selected?C(255,255,255):C(211,205,221),compact);
+        const float vx=p.x+sz.x-43;
         if (idx==7) {
-            char b[24]; snprintf(b,sizeof(b),"%d%%",(int)(g_sliders[page][idx]*100.0f));
-            dl->AddText(ImVec2(vx,y+8),C(211,171,255),b);
-            dl->AddRectFilled(ImVec2(vx,y+25),ImVec2(p.x+sz.x-13,y+28),C(75,57,91),2.0f);
-            dl->AddRectFilled(ImVec2(vx,y+25),ImVec2(vx+(p.x+sz.x-13-vx)*g_sliders[page][idx],y+28),C(181,90,255),2.0f);
+            char b[16]; snprintf(b,sizeof(b),"%d%%",(int)(g_sliders[page][idx]*100.0f));
+            dl->AddText(ImVec2(p.x+sz.x-31,y+6),C(211,171,255),b);
+            dl->AddRectFilled(ImVec2(vx,y+21),ImVec2(p.x+sz.x-8,y+23),C(75,57,91),1.0f);
+            dl->AddRectFilled(ImVec2(vx,y+21),ImVec2(vx+(p.x+sz.x-8-vx)*g_sliders[page][idx],y+23),C(181,90,255),1.0f);
         } else if (idx==6 || idx==11) {
-            dl->AddText(ImVec2(vx,y+8),C(211,171,255),">");
+            dl->AddText(ImVec2(p.x+sz.x-17,y+5),C(211,171,255),">");
         } else if (idx==3 || idx==9) {
             const char* val=kChoices[g_selectors[page][idx]%3];
             const ImVec2 ts=ImGui::CalcTextSize(val);
-            dl->AddText(ImVec2(p.x+sz.x-13-ts.x,y+8),C(211,171,255),val);
+            dl->AddText(ImVec2(p.x+sz.x-7-ts.x,y+6),C(211,171,255),val);
         } else {
-            const bool on=g_values[page][idx];
-            const ImVec2 a(p.x+sz.x-48,y+7), b(p.x+sz.x-15,y+23);
             const float t=g_toggleAnim[page][idx];
-            dl->AddRectFilled(a,b,C((int)(65+86*t),(int)(60+7*t),(int)(74+146*t)),8.0f);
-            const float cx=(a.x+8.0f)+(b.x-a.x-16.0f)*t;
-            dl->AddCircleFilled(ImVec2(cx,y+15),5.5f,C(248,242,255));
+            const ImVec2 a(p.x+sz.x-31,y+5), b(p.x+sz.x-8,y+19);
+            dl->AddRectFilled(a,b,C((int)(65+86*t),(int)(60+7*t),(int)(74+146*t)),7.0f);
+            dl->AddCircleFilled(ImVec2((a.x+7.0f)+(b.x-a.x-14.0f)*t,y+12),4.5f,C(248,242,255));
         }
     }
 }
@@ -167,23 +168,29 @@ static void DrawMenu(uint32_t w,uint32_t h) {
         DrawRailIcon(dl,i,ImVec2(railX+15.5f,iy+14.5f),18.0f,active?C(255,255,255):C(177,164,194));
     }
     dl->AddLine(ImVec2(p.x+49,p.y+68),ImVec2(p.x+49,p.y+mh-14),C(119,58,160,180),1.0f);
-    // Horizontal tabs.
-    const float tx=p.x+61.0f, ty=p.y+68.0f, tw=(mw-76.0f)/PAGE_COUNT;
+    // Main category tabs plus a compact secondary navigation strip.
+    const float tx=p.x+61.0f, ty=p.y+65.0f, tw=(mw-76.0f)/PAGE_COUNT;
     for(int i=0;i<PAGE_COUNT;i++) {
         const float bx=tx+i*tw;
         const ImVec2 ts=ImGui::CalcTextSize(kTabLabels[i]);
-        if(i==g_page) dl->AddRectFilled(ImVec2(bx+3,ty+3),ImVec2(bx+tw-3,ty+29),C(69,35,96,210),5.0f);
-        dl->AddText(ImVec2(bx+(tw-ts.x)*0.5f,ty+9),i==g_page?C(255,255,255):C(170,158,184),kTabLabels[i]);
-        if(i==g_page) dl->AddRectFilled(ImVec2(bx+8,ty+31),ImVec2(bx+tw-8,ty+33),C(190,88,255),2.0f);
+        if(i==g_page) dl->AddRectFilled(ImVec2(bx+2,ty+2),ImVec2(bx+tw-2,ty+24),C(75,36,105,225),4.0f);
+        dl->AddText(ImVec2(bx+(tw-ts.x)*0.5f,ty+7),i==g_page?C(255,255,255):C(163,151,179),kTabLabels[i]);
+        if(i==g_page) dl->AddRectFilled(ImVec2(bx+7,ty+25),ImVec2(bx+tw-7,ty+27),C(195,105,255),2.0f);
     }
-    // Main view uses four balanced cards; submenu view replaces the grid instead of stacking another input layer.
-    const float contentX=p.x+61.0f, contentY=p.y+108.0f;
-    const float gap=11.0f, colW=(mw-77.0f-gap)/2.0f, cardH=190.0f;
+    const float subY=p.y+96.0f;
+    dl->AddText(ImVec2(tx+2,subY+2),C(203,174,229),"OVERVIEW");
+    dl->AddText(ImVec2(tx+91,subY+2),C(145,128,162),"OPTIONS");
+    dl->AddText(ImVec2(tx+164,subY+2),C(145,128,162),"TOOLS");
+    dl->AddLine(ImVec2(tx,subY+20),ImVec2(p.x+mw-13,subY+20),C(91,57,115,170),1.0f);
+    const float contentX=p.x+61.0f, contentY=p.y+125.0f;
+    const float gap=7.0f, colW=(mw-76.0f-2.0f*gap)/3.0f, cardH=345.0f;
     if(g_submenu<0) {
-        DrawCard(dl,ImVec2(contentX,contentY),ImVec2(colW,cardH),"GENERAL",0,3,g_page);
-        DrawCard(dl,ImVec2(contentX,contentY+cardH+9),ImVec2(colW,cardH),"PLAYER / SESSION",3,3,g_page);
-        DrawCard(dl,ImVec2(contentX+colW+gap,contentY),ImVec2(colW,cardH),"OPTIONS",6,3,g_page);
-        DrawCard(dl,ImVec2(contentX+colW+gap,contentY+cardH+9),ImVec2(colW,cardH),"TOOLS",9,3,g_page);
+        DrawCard(dl,ImVec2(contentX,contentY),ImVec2(colW,cardH),"PLAYER",0,4,g_page);
+        DrawCard(dl,ImVec2(contentX+colW+gap,contentY),ImVec2(colW,cardH),"QUICK OPTIONS",4,4,g_page);
+        DrawCard(dl,ImVec2(contentX+2.0f*(colW+gap),contentY),ImVec2(colW,cardH),"MISC / TOOLS",8,4,g_page);
+        // Narrow scrollbar and page position indicator, matching the reference's dense panel layout.
+        dl->AddRectFilled(ImVec2(p.x+mw-8,contentY+5),ImVec2(p.x+mw-5,contentY+cardH-5),C(57,43,70,220),2.0f);
+        dl->AddRectFilled(ImVec2(p.x+mw-8,contentY+5),ImVec2(p.x+mw-5,contentY+112),C(177,91,239,230),2.0f);
     } else {
         const ImVec2 a(contentX,contentY), b(p.x+mw-14,p.y+mh-42);
         dl->AddRectFilled(a,b,C(22,16,36,245),10.0f);
