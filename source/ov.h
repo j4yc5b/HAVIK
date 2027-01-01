@@ -29,7 +29,7 @@ void* FontTexture();
 }
 namespace OvMenu {
 void Init();
-uint32_t OnPad(uint32_t buttons, uint8_t rx = 128, uint8_t ry = 128);
+uint32_t OnPad(uint32_t buttons, uint8_t rx = 128, uint8_t ry = 128, bool touchActive = false, uint16_t touchX = 0, uint16_t touchY = 0);
 bool IsOpen();
 ImDrawData* Frame(uint32_t w, uint32_t h);
 void SetFps(float fps);
