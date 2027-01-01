@@ -56,7 +56,6 @@ static uint64_t g_toastAt = 0;
 static volatile int g_toastLock = 0;
 static const char* kChoices[] = { "Default", "Compact", "Expanded" };
 static ImU32 C(int r,int g,int b,int a=255);
-static void SyncRailToPage();
 static ImU32 Accent(int alpha=255);
 static const char* ThemeName();
 static const char* ItemHint(int page,int item);
@@ -129,7 +128,6 @@ static void LoadConfig(bool quiet=false) {
     if(cfg.profileSlot>=0&&cfg.profileSlot<3) g_configSlot=cfg.profileSlot;
     if (cfg.page >= 0 && cfg.page < PAGE_COUNT) g_page = cfg.page;
     g_sel = g_lastSel[g_page];
-    SyncRailToPage();
     OvNotify("HAVIK config loaded");
 }
 static void RecordRecent(int page, int item) {
@@ -239,9 +237,6 @@ static uint32_t NavigationRepeat(uint32_t buttons, uint32_t pressed) {
     return 0;
 }
 
-static void SyncRailToPage() {
-    if(g_railSel<0||g_railSel>=13) g_railSel=0;
-}
 static void CycleRail(int dir) {
     g_railSel=(g_railSel+dir+13)%13;
     g_railFocus=true;
@@ -349,9 +344,10 @@ static void DrawCard(ImDrawList* dl, ImVec2 p, ImVec2 sz, const char* title, int
     dl->PopClipRect();
 }
 static void DrawMenu(uint32_t w,uint32_t h) {
-    const float uiScale=0.85f+g_sliders[PAGE_SETTINGS][7]*0.30f;
-    float scale=fminf((float)w/1600.0f,(float)h/900.0f);
+    const float uiScale=0.95f+g_sliders[PAGE_SETTINGS][7]*0.10f;
+    float scale=(h>=600)?1.0f:fminf((float)w/1600.0f,(float)h/900.0f);
     if(scale>1.0f) scale=1.0f;
+    if(h>=520 && scale<0.90f) scale=0.90f;
     if(scale<0.72f) scale=0.72f;
     scale*=uiScale;
     ImGui::GetIO().FontGlobalScale=scale;
@@ -490,7 +486,7 @@ static void DrawMenu(uint32_t w,uint32_t h) {
     if(g_searchKeyboard) snprintf(hint,sizeof(hint),"SEARCH KEYBOARD  |  X TYPE  |  TRIANGLE DELETE  |  SQUARE DONE");
     else if(g_viewMode) snprintf(hint,sizeof(hint),"UP/DOWN SELECT  |  X OPEN  |  R3 CHANGE VIEW  |  L3 FAVORITE");
     else snprintf(hint,sizeof(hint),"%s  |  L3 FAVORITE  |  R3 VIEWS  |  SQUARE SEARCH",
-        g_railFocus?"SIDEBAR: UP/DOWN MOVE  |  X OPEN":"D-PAD MOVE  |  L1/R1 CATEGORY  |  X SELECT");
+        g_railFocus?"SIDEBAR: D-PAD MOVE  |  L2/R2 CYCLE  |  X OPEN":"D-PAD MOVE  |  L2/R2 SIDEBAR  |  L1/R1 TOP  |  X SELECT");
     const float statusX=p.x+actualW-108.0f;
     char footerFit[144];
     FitLabel(footerFit,sizeof(footerFit),hint,statusX-contentX-12.0f);
@@ -687,6 +683,16 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t) {
     }
     if(pressed&OV_BTN_L2) { CycleRail(-1); return 0xFFFFFFFFu; }
     if(pressed&OV_BTN_R2) { CycleRail(+1); return 0xFFFFFFFFu; }
+    if(pressed&OV_BTN_L1) {
+        g_lastSel[g_page]=g_sel; g_page=(g_page+PAGE_COUNT-1)%PAGE_COUNT; g_sel=g_lastSel[g_page];
+        g_viewMode=0; g_searchKeyboard=false; g_railFocus=false; g_pageAnim=0.0f; OvNotify("Top: %s",kPages[g_page]);
+        return 0xFFFFFFFFu;
+    }
+    if(pressed&OV_BTN_R1) {
+        g_lastSel[g_page]=g_sel; g_page=(g_page+1)%PAGE_COUNT; g_sel=g_lastSel[g_page];
+        g_viewMode=0; g_searchKeyboard=false; g_railFocus=false; g_pageAnim=0.0f; OvNotify("Top: %s",kPages[g_page]);
+        return 0xFFFFFFFFu;
+    }
     if(pressed&OV_BTN_SQUARE) { g_viewMode=3; g_search[0]=0; g_searchKeyboard=true; g_keyboardSel=0; g_sel=0; g_viewScroll=0.0f; return 0xFFFFFFFFu; }
     if(pressed&OV_BTN_L3) {
         const int p=g_viewMode?g_viewPage[g_sel]:g_page, i=g_viewMode?g_viewItem[g_sel]:g_sel;
@@ -700,7 +706,7 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t) {
         else if(nav&OV_BTN_UP) { if(g_viewCount) g_sel=(g_sel+g_viewCount-1)%g_viewCount; }
         else if(pressed&OV_BTN_CROSS && g_viewCount) {
             const int p=g_viewPage[g_sel], i=g_viewItem[g_sel];
-            g_page=p; g_sel=i; g_lastSel[p]=i; SyncRailToPage(); RecordRecent(p,i); g_viewMode=0;
+            g_page=p; g_sel=i; g_lastSel[p]=i; RecordRecent(p,i); g_viewMode=0;
             if(i==4||i==5||i==6||i==10||i==11) { g_submenu=i; g_subSel=0; }
             else Adjust(+1);
         }
@@ -723,13 +729,8 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t) {
     // Triangle changes focus between the 13-button rail and the content grid.
     if(pressed&OV_BTN_TRIANGLE) {
         g_railFocus=!g_railFocus;
-        if(g_railFocus) {
-            SyncRailToPage();
-        }
         OvNotify(g_railFocus?"Sidebar navigation":"Content navigation");
     }
-    else if(pressed&OV_BTN_L1) { g_lastSel[g_page]=g_sel; g_page=(g_page+PAGE_COUNT-1)%PAGE_COUNT; g_sel=g_lastSel[g_page]; g_railFocus=false; g_pageAnim=0.0f; OvNotify("Top: %s",kPages[g_page]); }
-    else if(pressed&OV_BTN_R1) { g_lastSel[g_page]=g_sel; g_page=(g_page+1)%PAGE_COUNT; g_sel=g_lastSel[g_page]; g_railFocus=false; g_pageAnim=0.0f; OvNotify("Top: %s",kPages[g_page]); }
     else if(g_railFocus) {
         if(nav&OV_BTN_DOWN) g_railSel=(g_railSel+1)%13;
         else if(nav&OV_BTN_UP) g_railSel=(g_railSel+12)%13;
