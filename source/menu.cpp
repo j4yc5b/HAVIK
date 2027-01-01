@@ -223,13 +223,19 @@ static void DrawMenu(uint32_t w,uint32_t h) {
     const int rows=12/columns;
     const float gap=7.0f;
     const float cardW=(contentW-gap*(columns-1)-7.0f)/(float)columns;
-    const float cardH=actualH-137.0f;
-    const char* titles3[3]={"PLAYER","QUICK OPTIONS","MISC / TOOLS"};
-    const char* titles2[2]={"FEATURES","OPTIONS"};
+    const float cardsAreaH=actualH-137.0f;
+    const int cardsPerColumn=rows/2;
+    const float cardGap=6.0f;
+    const float cardH=(cardsAreaH-cardGap*(cardsPerColumn-1))/(float)cardsPerColumn;
+    const char* sectionTitles[6]={"PLAYER","QUICK OPTIONS","MISC / TOOLS","APPEARANCE","MOVEMENT","UTILITY"};
     for(int c=0;c<columns;c++) {
-        const int first=c*rows;
-        const char* title=(columns==2)?titles2[c]:titles3[c];
-        DrawCard(dl,ImVec2(contentX+c*(cardW+gap),contentY),ImVec2(cardW,cardH),title,first,rows,g_page);
+        for(int section=0;section<cardsPerColumn;section++) {
+            const int first=c*rows+section*2;
+            const int titleIndex=c*cardsPerColumn+section;
+            const float cy=contentY+section*(cardH+cardGap);
+            DrawCard(dl,ImVec2(contentX+c*(cardW+gap),cy),ImVec2(cardW,cardH),
+                sectionTitles[titleIndex%6],first,2,g_page);
+        }
     }
     const float scrollX=p.x+actualW-7.0f;
     dl->AddRectFilled(ImVec2(scrollX,contentY+4),ImVec2(scrollX+2.5f,contentY+cardH-4),C(61,43,74,205),2.0f);
