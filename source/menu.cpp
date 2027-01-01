@@ -239,7 +239,7 @@ static void DrawMenu(uint32_t w,uint32_t h) {
     }
     const float scrollX=p.x+actualW-7.0f;
     dl->AddRectFilled(ImVec2(scrollX,contentY+4),ImVec2(scrollX+2.5f,contentY+cardH-4),C(61,43,74,205),2.0f);
-    dl->AddRectFilled(ImVec2(scrollX,contentY+4),ImVec2(scrollX+2.5f,contentY+cardH*0.52f),C(202,112,255,235),2.0f);
+    dl->AddRectFilled(ImVec2(scrollX,contentY+4),ImVec2(scrollX+2.5f,contentY+cardsAreaH*0.52f),C(202,112,255,235),2.0f);
     const float footerY=p.y+actualH-28.0f;
     dl->AddRectFilled(ImVec2(p.x+1,footerY),ImVec2(p.x+actualW-1,p.y+actualH-1),C(10,7,16,238),5.0f);
     dl->AddLine(ImVec2(contentX,footerY),ImVec2(p.x+actualW-11,footerY),C(128,62,163,165),1.0f);
