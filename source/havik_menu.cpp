@@ -4,6 +4,7 @@
 #include "ov_pad.h"
 #include "havik_ui.h"
 #include "imgui.h"
+#include <time.h>
 #include <atomic>
 #include <stdint.h>
 #include <orbis/libkernel.h>
@@ -21,6 +22,7 @@ std::atomic<uint32_t> g_pressed{0};
 std::atomic<uint32_t> g_suppressedChord{0};
 std::atomic<uint64_t> g_circleStartedUs{0};
 std::atomic<bool> g_backRequested{false};
+std::atomic<bool> g_suppressCircleUntilRelease{false};
 
 constexpr uint32_t kOpenChord = OV_BTN_DOWN | OV_BTN_CROSS;
 constexpr uint64_t kCloseHoldUs = 500000;
@@ -68,6 +70,11 @@ uint32_t OnPad(uint32_t buttons, uint8_t, uint8_t) {
     const bool wasOpen = g_open.load(std::memory_order_acquire);
 
     if (!wasOpen) {
+        if (g_suppressCircleUntilRelease.load(std::memory_order_acquire)) {
+            if (buttons & OV_BTN_CIRCLE)
+                return 0xFFFFFFFFu;
+            g_suppressCircleUntilRelease.store(false, std::memory_order_release);
+        }
         if ((buttons & kOpenChord) == kOpenChord &&
             (previous & kOpenChord) != kOpenChord) {
             g_suppressedChord.store(buttons & kOpenChord,
@@ -104,6 +111,7 @@ uint32_t OnPad(uint32_t buttons, uint8_t, uint8_t) {
             g_pressed.store(0, std::memory_order_release);
             g_circleStartedUs.store(0, std::memory_order_release);
             g_suppressedChord.store(0, std::memory_order_release);
+            g_suppressCircleUntilRelease.store(true, std::memory_order_release);
             OvLog("[HAVIK] menu closed by Circle hold");
         }
     } else {
