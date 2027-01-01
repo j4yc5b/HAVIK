@@ -262,6 +262,7 @@ static void CycleRail(int dir) {
 }
 static void FitLabel(char* out,size_t capacity,const char* source,float maxWidth) {
     if(!capacity) return;
+    if(maxWidth<4.0f) { out[0]=0; return; }
     strncpy(out,source?source:"",capacity-1);
     out[capacity-1]=0;
     if(ImGui::CalcTextSize(out).x<=maxWidth) return;
@@ -435,7 +436,7 @@ static void DrawMenu(uint32_t w,uint32_t h) {
         dl->AddText(ImVec2(bx+(tabW-ts.x)*0.5f,tabY+7),i==g_page?C(255,255,255):C(164,151,181),kTabLabels[i]);
     }
     const float subY=p.y+74.0f;
-    dl->AddText(ImVec2(contentX+3,subY+1),C(153,132,177),"SECTION");
+    dl->AddText(ImVec2(contentX+3,subY+1),C(153,132,177),"SIDE");
     dl->AddText(ImVec2(contentX+67,subY+1),C(235,218,249),kRailNames[g_railSel]);
     char sectionHint[128];
     FitLabel(sectionHint,sizeof(sectionHint),g_viewMode?"L2/R2 SIDEBAR  |  L1/R1 TOP CATEGORY":ItemHint(g_page,g_sel),contentW-190.0f);
@@ -450,13 +451,13 @@ static void DrawMenu(uint32_t w,uint32_t h) {
     } else if(g_viewMode) {
         dl->AddText(ImVec2(contentX+3,subY+19),C(204,185,224),g_viewMode==1?"FAVORITES":g_viewMode==2?"RECENTLY USED":"SEARCH RESULTS");
     }
-    dl->AddLine(ImVec2(contentX,subY+39),ImVec2(p.x+actualW-12,subY+39),C(108,61,137,170),1.0f);
-    const float contentY=p.y+124.0f;
+    dl->AddLine(ImVec2(contentX,subY+44),ImVec2(p.x+actualW-12,subY+44),C(108,61,137,170),1.0f);
+    const float contentY=p.y+130.0f;
     const int columns=2;
     const int rows=12/columns;
     const float gap=7.0f;
     const float cardW=(contentW-gap*(columns-1)-7.0f)/(float)columns;
-    const float cardsAreaH=actualH-160.0f;
+    const float cardsAreaH=actualH-168.0f;
     const int cardsPerColumn=rows/2;
     const float cardGap=6.0f;
     const float cardH=(cardsAreaH-cardGap*(cardsPerColumn-1))/(float)cardsPerColumn;
@@ -500,11 +501,11 @@ static void DrawMenu(uint32_t w,uint32_t h) {
         const float thumbY=contentY+4+(cardsAreaH-8-thumbH)*(g_viewScroll/maxScroll);
         dl->AddRectFilled(ImVec2(scrollX,thumbY),ImVec2(scrollX+2.5f,thumbY+thumbH),Accent(235),2.0f);
     }
-    const float footerY=p.y+actualH-28.0f;
+    const float footerY=p.y+actualH-30.0f;
     dl->AddRectFilled(ImVec2(p.x+1,footerY),ImVec2(p.x+actualW-1,p.y+actualH-1),C(10,7,16,238),5.0f);
     dl->AddLine(ImVec2(contentX,footerY),ImVec2(p.x+actualW-11,footerY),C(128,62,163,165),1.0f);
     char status[64]; snprintf(status,sizeof(status),"%.0f FPS  |  P%d",g_fps,g_configSlot+1);
-    dl->AddText(ImVec2(p.x+actualW-100,footerY+9),C(168,151,185),status);
+    dl->AddText(ImVec2(p.x+actualW-100,footerY+6),C(168,151,185),status);
     char hint[144];
     if(g_searchKeyboard) snprintf(hint,sizeof(hint),"SEARCH KEYBOARD  |  X TYPE  |  TRIANGLE DELETE  |  SQUARE DONE");
     else if(g_viewMode) snprintf(hint,sizeof(hint),"UP/DOWN SELECT  |  X OPEN  |  R3 CHANGE VIEW  |  L3 FAVORITE");
@@ -513,7 +514,7 @@ static void DrawMenu(uint32_t w,uint32_t h) {
     const float statusX=p.x+actualW-108.0f;
     char footerFit[144];
     FitLabel(footerFit,sizeof(footerFit),hint,statusX-contentX-12.0f);
-    dl->AddText(ImVec2(contentX,footerY+9),C(168,151,185),footerFit);
+    dl->AddText(ImVec2(contentX,footerY+6),C(168,151,185),footerFit);
     ImGui::End();
     ImGui::PopStyleColor();
     ImGui::PopStyleVar(4);
