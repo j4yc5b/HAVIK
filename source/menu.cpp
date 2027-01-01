@@ -88,134 +88,161 @@ static void DrawRailIcon(ImDrawList* dl,int icon,ImVec2 center,float size,ImU32 
     }
 }
 static void DrawCard(ImDrawList* dl, ImVec2 p, ImVec2 sz, const char* title, int first, int count, int page) {
-    const ImU32 panel = C(21, 16, 34, 232);
-    dl->AddRectFilled(ImVec2(p.x+2,p.y+3),ImVec2(p.x+sz.x+2,p.y+sz.y+3),C(5,3,10,125),8.0f);
-    dl->AddRectFilled(p, ImVec2(p.x+sz.x,p.y+sz.y), panel, 8.0f);
-    dl->AddRect(p, ImVec2(p.x+sz.x,p.y+sz.y), C(115,48,190,150), 8.0f, 0, 1.0f);
-    dl->AddRectFilled(ImVec2(p.x,p.y),ImVec2(p.x+3,p.y+sz.y),C(139,65,202,210),3.0f);
-    dl->AddRectFilled(p, ImVec2(p.x+sz.x,p.y+31), C(55,24,82,210), 8.0f);
-    dl->AddRectFilled(ImVec2(p.x,p.y+24), ImVec2(p.x+sz.x,p.y+31), C(55,24,82,210));
-    dl->AddText(ImVec2(p.x+11,p.y+8), C(220,194,255), title);
-    const float rowH = 27.0f;
-    for (int i=0;i<count;i++) {
+    const ImU32 panel=C(17,12,27,232);
+    dl->AddRectFilled(ImVec2(p.x+2,p.y+3),ImVec2(p.x+sz.x+2,p.y+sz.y+3),C(4,2,9,125),7.0f);
+    dl->AddRectFilledMultiColor(p,ImVec2(p.x+sz.x,p.y+sz.y),C(20,14,31,238),C(20,14,31,238),C(45,13,75,242),C(45,13,75,242));
+    dl->AddRect(p,ImVec2(p.x+sz.x,p.y+sz.y),C(112,48,164,175),7.0f,0,1.0f);
+    dl->AddRectFilled(p,ImVec2(p.x+sz.x,p.y+29),C(12,9,19,245),7.0f);
+    dl->AddRectFilled(ImVec2(p.x,p.y+22),ImVec2(p.x+sz.x,p.y+29),C(12,9,19,245));
+    const ImVec2 titleSize=ImGui::CalcTextSize(title);
+    dl->AddText(ImVec2(p.x+(sz.x-titleSize.x)*0.5f,p.y+8),C(235,220,249),title);
+    dl->AddLine(ImVec2(p.x+8,p.y+30),ImVec2(p.x+sz.x-8,p.y+30),C(121,60,165,145),1.0f);
+    const float rowH=31.0f;
+    for(int i=0;i<count;i++) {
         const int idx=first+i;
-        const float y=p.y+31.0f+i*rowH;
+        const float y=p.y+35.0f+i*rowH;
         const bool selected=(idx==g_sel);
-        if (selected) {
-            dl->AddRectFilled(ImVec2(p.x+4,y),ImVec2(p.x+sz.x-4,y+24),C(104,43,163,235),4.0f);
-            dl->AddRect(ImVec2(p.x+4,y),ImVec2(p.x+sz.x-4,y+24),C(205,151,255,190),4.0f);
-            dl->AddRectFilled(ImVec2(p.x+4,y+4),ImVec2(p.x+7,y+20),C(222,177,255),2.0f);
+        const ImVec2 rowA(p.x+7,y), rowB(p.x+sz.x-7,y+26.0f);
+        if(selected) {
+            dl->AddRectFilled(rowA,rowB,C(102,37,155,226),4.0f);
+            dl->AddRect(rowA,rowB,C(190,118,239,170),4.0f,0,1.0f);
+            dl->AddRectFilled(ImVec2(rowA.x,rowA.y+5),ImVec2(rowA.x+2.5f,rowB.y-5),C(221,171,255),2.0f);
+        } else if((i&1)==0) {
+            dl->AddRectFilled(rowA,rowB,C(31,19,45,95),4.0f);
         }
         const char* label=kLabels[page][idx];
-        char compact[40]; strncpy(compact,label,sizeof(compact)-1); compact[sizeof(compact)-1]=0;
-        if(strlen(compact)>19) compact[18]='\0';
-        dl->AddText(ImVec2(p.x+10,y+6), selected?C(255,255,255):C(211,205,221),compact);
-        const float vx=p.x+sz.x-43;
-        if (idx==7) {
-            char b[16]; snprintf(b,sizeof(b),"%d%%",(int)(g_sliders[page][idx]*100.0f));
-            dl->AddText(ImVec2(p.x+sz.x-31,y+6),C(211,171,255),b);
-            dl->AddRectFilled(ImVec2(vx,y+21),ImVec2(p.x+sz.x-8,y+23),C(75,57,91),1.0f);
-            dl->AddRectFilled(ImVec2(vx,y+21),ImVec2(vx+(p.x+sz.x-8-vx)*g_sliders[page][idx],y+23),C(181,90,255),1.0f);
-        } else if (idx==6 || idx==11) {
-            dl->AddText(ImVec2(p.x+sz.x-17,y+5),C(211,171,255),">");
-        } else if (idx==3 || idx==9) {
+        char compact[40];
+        strncpy(compact,label,sizeof(compact)-1);
+        compact[sizeof(compact)-1]=0;
+        const int maxChars=(sz.x<210.0f)?15:24;
+        if((int)strlen(compact)>maxChars) compact[maxChars-1]=0;
+        const ImU32 textColor=selected?C(255,255,255):C(213,204,224);
+        dl->AddText(ImVec2(p.x+14,y+7),textColor,compact);
+        const float right=p.x+sz.x-13.0f;
+        if(idx==7) {
+            char value[12];
+            snprintf(value,sizeof(value),"%d%%",(int)(g_sliders[page][idx]*100.0f));
+            const ImVec2 ts=ImGui::CalcTextSize(value);
+            dl->AddText(ImVec2(right-ts.x,y+4),C(220,180,255),value);
+            const float barW=(sz.x<210.0f)?37.0f:62.0f;
+            const float bx=right-barW, by=y+21.0f;
+            dl->AddRectFilled(ImVec2(bx,by),ImVec2(right,by+2),C(74,56,88),1.0f);
+            dl->AddRectFilled(ImVec2(bx,by),ImVec2(bx+barW*g_sliders[page][idx],by+2),C(190,93,255),1.0f);
+        } else if(idx==6 || idx==11) {
+            const char* action=(idx==6)?"OPEN":"EDIT";
+            const ImVec2 ts=ImGui::CalcTextSize(action);
+            dl->AddRectFilled(ImVec2(right-ts.x-12,y+5),ImVec2(right+3,y+21),C(91,40,135,220),4.0f);
+            dl->AddText(ImVec2(right-ts.x-5,y+7),C(238,211,255),action);
+        } else if(idx==3 || idx==9) {
             const char* val=kChoices[g_selectors[page][idx]%3];
             const ImVec2 ts=ImGui::CalcTextSize(val);
-            dl->AddText(ImVec2(p.x+sz.x-7-ts.x,y+6),C(211,171,255),val);
+            dl->AddRectFilled(ImVec2(right-ts.x-14,y+5),ImVec2(right+3,y+21),C(72,34,106,220),4.0f);
+            dl->AddText(ImVec2(right-ts.x-7,y+7),C(220,185,250),val);
+            dl->AddText(ImVec2(right-7,y+7),C(228,202,255), "v");
         } else {
             const float t=g_toggleAnim[page][idx];
-            const ImVec2 a(p.x+sz.x-31,y+5), b(p.x+sz.x-8,y+19);
-            dl->AddRectFilled(a,b,C((int)(65+86*t),(int)(60+7*t),(int)(74+146*t)),7.0f);
-            dl->AddCircleFilled(ImVec2((a.x+7.0f)+(b.x-a.x-14.0f)*t,y+12),4.5f,C(248,242,255));
+            const ImVec2 a(right-25,y+6), b(right,y+21);
+            dl->AddRectFilled(a,b,C((int)(49+102*t),(int)(35+14*t),(int)(64+145*t)),7.0f);
+            dl->AddCircleFilled(ImVec2(a.x+7.5f+(b.x-a.x-15.0f)*t,y+13.5f),5.0f,C(248,243,255));
         }
     }
+    dl->AddLine(ImVec2(p.x+8,p.y+sz.y-17),ImVec2(p.x+sz.x-8,p.y+sz.y-17),C(104,55,133,100),1.0f);
+    char countText[20];
+    snprintf(countText,sizeof(countText),"%02d ITEMS",count);
+    dl->AddText(ImVec2(p.x+10,p.y+sz.y-13),C(150,130,169),countText);
 }
 static void DrawMenu(uint32_t w,uint32_t h) {
-    const float scale=(w>=1600)?1.0f:0.90f;
-    const float mw=595.0f*scale, mh=550.0f*scale;
-    const float x=((float)w-mw)*0.5f;
-    const float y=((float)h-mh)*0.5f;
+    const float scale=(w>=1600)?1.0f:0.84f;
+    const float mw=660.0f*scale, mh=480.0f*scale;
     const float eased=g_openAnim*g_openAnim*(3.0f-2.0f*g_openAnim);
-    const float slide=(1.0f-eased)*26.0f;
-    ImGui::SetNextWindowPos(ImVec2(x+slide,y),ImGuiCond_Always);
-    ImGui::SetNextWindowSize(ImVec2(mw,mh),ImGuiCond_Always);
-    ImGui::PushStyleVar(ImGuiStyleVar_Alpha,1.0f);
+    const float actualW=mw*(0.975f+0.025f*eased);
+    const float actualH=mh*(0.975f+0.025f*eased);
+    const float x=((float)w-actualW)*0.5f+(1.0f-eased)*18.0f;
+    const float y=((float)h-actualH)*0.5f;
+    ImGui::SetNextWindowPos(ImVec2(x,y),ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(actualW,actualH),ImGuiCond_Always);
+    ImGui::PushStyleVar(ImGuiStyleVar_Alpha,eased);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,ImVec2(0,0));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding,11.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding,7.0f);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize,1.0f);
-    ImGui::PushStyleColor(ImGuiCol_WindowBg,ImVec4(0.035f,0.025f,0.055f,0.96f));
+    ImGui::PushStyleColor(ImGuiCol_WindowBg,ImVec4(0.025f,0.018f,0.04f,0.98f));
     ImGui::Begin("##HAVIK_MENU",nullptr,ImGuiWindowFlags_NoTitleBar|ImGuiWindowFlags_NoResize|
         ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoScrollbar|ImGuiWindowFlags_NoSavedSettings|
         ImGuiWindowFlags_NoCollapse|ImGuiWindowFlags_NoScrollWithMouse);
     ImDrawList* dl=ImGui::GetWindowDrawList();
-    ImVec2 p=ImGui::GetWindowPos();
-    // Header: black/plum glass with a restrained violet gradient.
-    dl->AddRectFilledMultiColor(p,ImVec2(p.x+mw,p.y+58.0f),C(31,15,47,248),C(31,15,47,248),C(76,27,111,248),C(76,27,111,248));
-    dl->AddText(ImVec2(p.x+mw*0.5f-34,p.y+10),C(255,255,255),"HAVIK");
-    dl->AddText(ImVec2(p.x+mw-79,p.y+17),C(186,157,211),"v1.1");
-    dl->AddText(ImVec2(p.x+15,p.y+19),C(172,145,198),"CLICK GUI");
-    dl->AddRectFilled(ImVec2(p.x+mw-151,p.y+16),ImVec2(p.x+mw-91,p.y+36),C(35,69,51,220),5.0f);
-    dl->AddCircleFilled(ImVec2(p.x+mw-140,p.y+26),3.0f,C(104,224,145));
-    dl->AddText(ImVec2(p.x+mw-132,p.y+20),C(174,232,190),"ACTIVE");
-    dl->AddLine(ImVec2(p.x+1,p.y+57),ImVec2(p.x+mw-1,p.y+57),C(160,70,224,190),1.0f);
-    // Left navigation rail.
-    const float railX=p.x+9.0f, railY=p.y+70.0f;
+    const ImVec2 p=ImGui::GetWindowPos();
+    const float railW=47.0f;
+    dl->AddRectFilledMultiColor(p,ImVec2(p.x+actualW,p.y+actualH),
+        C(8,7,13,250),C(8,7,13,250),C(72,18,119,250),C(72,18,119,250));
+    dl->AddRect(p,ImVec2(p.x+actualW,p.y+actualH),C(154,65,205,230),7.0f,0,1.2f);
+    dl->AddRectFilled(ImVec2(p.x+1,p.y+1),ImVec2(p.x+actualW-1,p.y+39),C(8,7,13,250),6.0f);
+    dl->AddLine(ImVec2(p.x+1,p.y+39),ImVec2(p.x+actualW-1,p.y+39),C(130,57,177,190),1.0f);
+    const ImVec2 logoSize=ImGui::CalcTextSize("HAVIK");
+    dl->AddText(ImVec2(p.x+(actualW-logoSize.x)*0.5f,p.y+11),C(255,255,255),"HAVIK");
+    dl->AddText(ImVec2(p.x+12,p.y+13),C(153,133,170),"MENU");
+    const float searchX=p.x+actualW-54.0f;
+    dl->AddCircle(ImVec2(searchX,p.y+18),5.0f,C(220,207,232),1.4f);
+    dl->AddLine(ImVec2(searchX+4,p.y+22),ImVec2(searchX+8,p.y+26),C(220,207,232),1.4f);
+    dl->AddText(ImVec2(p.x+actualW-31,p.y+8),C(221,191,255),"*");
+    dl->AddRectFilledMultiColor(ImVec2(p.x+1,p.y+40),ImVec2(p.x+railW,p.y+actualH-1),
+        C(22,13,34,245),C(22,13,34,245),C(122,34,174,248),C(122,34,174,248));
+    const float railX=p.x+8.0f, railY=p.y+48.0f;
+    const float railStep=(actualH-65.0f)/13.0f;
     for(int i=0;i<13;i++) {
-        const float iy=railY+i*35.0f;
+        const float iy=railY+i*railStep;
         const bool active=(i==g_railSel);
-        dl->AddRectFilled(ImVec2(railX,iy),ImVec2(railX+31,iy+29),active?C(128,48,190,245):C(44,35,55,220),6.0f);
-        if(active) dl->AddRect(ImVec2(railX,iy),ImVec2(railX+31,iy+29),g_railFocus?C(255,224,255):C(207,151,255),6.0f);
-        DrawRailIcon(dl,i,ImVec2(railX+15.5f,iy+14.5f),18.0f,active?C(255,255,255):C(177,164,194));
-    }
-    dl->AddLine(ImVec2(p.x+49,p.y+68),ImVec2(p.x+49,p.y+mh-14),C(119,58,160,180),1.0f);
-    // Main category tabs plus a compact secondary navigation strip.
-    const float tx=p.x+61.0f, ty=p.y+65.0f, tw=(mw-76.0f)/PAGE_COUNT;
-    for(int i=0;i<PAGE_COUNT;i++) {
-        const float bx=tx+i*tw;
-        const ImVec2 ts=ImGui::CalcTextSize(kTabLabels[i]);
-        if(i==g_page) dl->AddRectFilled(ImVec2(bx+2,ty+2),ImVec2(bx+tw-2,ty+24),C(75,36,105,225),4.0f);
-        dl->AddText(ImVec2(bx+(tw-ts.x)*0.5f,ty+7),i==g_page?C(255,255,255):C(163,151,179),kTabLabels[i]);
-        if(i==g_page) dl->AddRectFilled(ImVec2(bx+7,ty+25),ImVec2(bx+tw-7,ty+27),C(195,105,255),2.0f);
-    }
-    const float subY=p.y+96.0f;
-    dl->AddText(ImVec2(tx+2,subY+2),C(203,174,229),"OVERVIEW");
-    dl->AddText(ImVec2(tx+91,subY+2),C(145,128,162),"OPTIONS");
-    dl->AddText(ImVec2(tx+164,subY+2),C(145,128,162),"TOOLS");
-    dl->AddLine(ImVec2(tx,subY+20),ImVec2(p.x+mw-13,subY+20),C(91,57,115,170),1.0f);
-    const float contentX=p.x+61.0f, contentY=p.y+125.0f;
-    const float gap=7.0f, colW=(mw-76.0f-2.0f*gap)/3.0f, cardH=345.0f;
-    if(g_submenu<0) {
-        DrawCard(dl,ImVec2(contentX,contentY),ImVec2(colW,cardH),"PLAYER",0,4,g_page);
-        DrawCard(dl,ImVec2(contentX+colW+gap,contentY),ImVec2(colW,cardH),"QUICK OPTIONS",4,4,g_page);
-        DrawCard(dl,ImVec2(contentX+2.0f*(colW+gap),contentY),ImVec2(colW,cardH),"MISC / TOOLS",8,4,g_page);
-        // Narrow scrollbar and page position indicator, matching the reference's dense panel layout.
-        dl->AddRectFilled(ImVec2(p.x+mw-8,contentY+5),ImVec2(p.x+mw-5,contentY+cardH-5),C(57,43,70,220),2.0f);
-        dl->AddRectFilled(ImVec2(p.x+mw-8,contentY+5),ImVec2(p.x+mw-5,contentY+112),C(177,91,239,230),2.0f);
-    } else {
-        const ImVec2 a(contentX,contentY), b(p.x+mw-14,p.y+mh-42);
-        dl->AddRectFilled(a,b,C(22,16,36,245),10.0f);
-        dl->AddRect(a,b,C(154,76,214,210),10.0f);
-        dl->AddRectFilled(a,ImVec2(b.x,a.y+42),C(54,27,79,245),10.0f);
-        dl->AddRectFilled(ImVec2(a.x,a.y+34),ImVec2(b.x,a.y+42),C(54,27,79,245));
-        dl->AddText(ImVec2(a.x+16,a.y+13),C(238,219,255),kLabels[g_page][g_submenu]);
-        const char* subRows[6]={"Overview","Enable feature","Configure options","Display settings","Advanced options","Reset section"};
-        for(int n=0;n<6;n++) {
-            const float yy=a.y+55+n*49.0f;
-            if(n==g_subSel) {
-                dl->AddRectFilled(ImVec2(a.x+10,yy),ImVec2(b.x-10,yy+39),C(103,42,158,235),7.0f);
-                dl->AddRectFilled(ImVec2(a.x+10,yy+5),ImVec2(a.x+13,yy+34),C(220,173,255),2.0f);
-            }
-            dl->AddText(ImVec2(a.x+24,yy+11),n==g_subSel?C(255,255,255):C(207,197,219),subRows[n]);
-            dl->AddText(ImVec2(b.x-32,yy+11),C(183,140,220),">");
+        const ImVec2 a(railX,iy), b(railX+30.0f,iy+railStep-3.0f);
+        dl->AddRectFilled(a,b,active?C(142,62,203,245):C(35,27,46,160),5.0f);
+        if(active) {
+            dl->AddRect(a,b,C(226,181,255,210),5.0f,0,1.0f);
+            dl->AddRectFilled(ImVec2(a.x,a.y+4),ImVec2(a.x+2.5f,b.y-4),C(245,213,255),2.0f);
         }
-        dl->AddText(ImVec2(a.x+14,b.y-25),C(172,153,190),"CIRCLE  BACK     |     X  SELECT");
+        DrawRailIcon(dl,i,ImVec2(railX+15.0f,(a.y+b.y)*0.5f),17.0f,active?C(255,255,255):C(194,179,210));
     }
-    // Footer and status.
-    dl->AddLine(ImVec2(contentX,p.y+mh-31),ImVec2(p.x+mw-13,p.y+mh-31),C(104,58,132,160));
-    char status[80]; snprintf(status,sizeof(status),"%.0f FPS",g_fps);
-    dl->AddText(ImVec2(p.x+mw-66,p.y+mh-22),C(161,148,174),status);
-    const char* hint=g_submenu>=0?"UP/DOWN MOVE  |  X SELECT  |  CIRCLE BACK":(g_railFocus?"SIDEBAR  |  UP/DOWN MOVE  |  X OPEN  |  TRIANGLE BACK":"UP/DOWN MOVE  |  L1/R1 CATEGORY  |  SQUARE FAVORITE");
-    dl->AddText(ImVec2(contentX,p.y+mh-22),C(161,148,174),hint);
+    dl->AddLine(ImVec2(p.x+railW,p.y+42),ImVec2(p.x+railW,p.y+actualH-10),C(139,72,177,180),1.0f);
+    const float contentX=p.x+railW+9.0f;
+    const float contentW=actualW-railW-19.0f;
+    const float tabY=p.y+45.0f;
+    const float tabW=contentW/(float)PAGE_COUNT;
+    for(int i=0;i<PAGE_COUNT;i++) {
+        const float bx=contentX+i*tabW;
+        const ImVec2 ts=ImGui::CalcTextSize(kTabLabels[i]);
+        if(i==g_page) {
+            dl->AddRectFilled(ImVec2(bx+2,tabY+1),ImVec2(bx+tabW-2,tabY+23),C(91,37,133,225),4.0f);
+            dl->AddRectFilled(ImVec2(bx+7,tabY+23),ImVec2(bx+tabW-7,tabY+25),C(206,119,255),1.0f);
+        }
+        dl->AddText(ImVec2(bx+(tabW-ts.x)*0.5f,tabY+7),i==g_page?C(255,255,255):C(164,151,181),kTabLabels[i]);
+    }
+    const float subY=p.y+74.0f;
+    dl->AddText(ImVec2(contentX+3,subY+2),C(219,194,241),"OVERVIEW");
+    dl->AddText(ImVec2(contentX+92,subY+2),C(154,137,174),"OPTIONS");
+    dl->AddText(ImVec2(contentX+166,subY+2),C(154,137,174),"TOOLS");
+    dl->AddLine(ImVec2(contentX,subY+20),ImVec2(p.x+actualW-12,subY+20),C(108,61,137,170),1.0f);
+    const float contentY=p.y+101.0f;
+    const int columns=(g_page==PAGE_ONLINE||g_page==PAGE_WEAPON||g_page==PAGE_WORLD)?2:3;
+    const int rows=12/columns;
+    const float gap=7.0f;
+    const float cardW=(contentW-gap*(columns-1)-7.0f)/(float)columns;
+    const float cardH=actualH-137.0f;
+    const char* titles3[3]={"PLAYER","QUICK OPTIONS","MISC / TOOLS"};
+    const char* titles2[2]={"FEATURES","OPTIONS"};
+    for(int c=0;c<columns;c++) {
+        const int first=c*rows;
+        const char* title=(columns==2)?titles2[c]:titles3[c];
+        DrawCard(dl,ImVec2(contentX+c*(cardW+gap),contentY),ImVec2(cardW,cardH),title,first,rows,g_page);
+    }
+    const float scrollX=p.x+actualW-7.0f;
+    dl->AddRectFilled(ImVec2(scrollX,contentY+4),ImVec2(scrollX+2.5f,contentY+cardH-4),C(61,43,74,205),2.0f);
+    dl->AddRectFilled(ImVec2(scrollX,contentY+4),ImVec2(scrollX+2.5f,contentY+cardH*0.52f),C(202,112,255,235),2.0f);
+    const float footerY=p.y+actualH-28.0f;
+    dl->AddRectFilled(ImVec2(p.x+1,footerY),ImVec2(p.x+actualW-1,p.y+actualH-1),C(10,7,16,238),5.0f);
+    dl->AddLine(ImVec2(contentX,footerY),ImVec2(p.x+actualW-11,footerY),C(128,62,163,165),1.0f);
+    char status[48]; snprintf(status,sizeof(status),"%.0f FPS",g_fps);
+    dl->AddText(ImVec2(p.x+actualW-57,footerY+9),C(168,151,185),status);
+    const char* hint=g_submenu>=0?"UP/DOWN MOVE  |  X SELECT  |  CIRCLE BACK":
+        (g_railFocus?"SIDEBAR  |  UP/DOWN MOVE  |  X OPEN  |  TRIANGLE BACK":
+        "D-PAD MOVE  |  L1/R1 CATEGORY  |  X SELECT  |  CIRCLE BACK");
+    dl->AddText(ImVec2(contentX,footerY+9),C(168,151,185),hint);
     ImGui::End();
     ImGui::PopStyleColor();
     ImGui::PopStyleVar(4);
@@ -289,11 +316,11 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t) {
     const uint32_t nav=NavigationRepeat(buttons,pressed);
     g_prevButtons=buttons;
     if(!g_open) {
-        const uint32_t combo=OV_BTN_R1|OV_BTN_R3;
+        const uint32_t combo=OV_BTN_DOWN|OV_BTN_CROSS;
         if((buttons&combo)==combo && (prev&combo)!=combo) {
             g_open=true; g_sel=g_lastSel[g_page]; g_submenu=-1; g_subSel=0; SyncRailToPage(); g_railFocus=false; g_circleDownAt=0; g_circleTracking=false; g_circleLongFired=false;
             OvNotify("Menu opened");
-            OvLog("[HAVIK] menu opened (R1 + R3)");
+            OvLog("[HAVIK] menu opened (D-PAD DOWN + X)");
             return 0xFFFFFFFFu;
         }
         return 0;
@@ -340,21 +367,15 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t) {
             OvNotify(kPages[g_page]);
         }
     }
-    else if(nav&OV_BTN_DOWN) {
-        const int group=g_sel/3, row=g_sel%3;
-        g_sel=group*3+(row+1)%3;
-    }
-    else if(nav&OV_BTN_UP) {
-        const int group=g_sel/3, row=g_sel%3;
-        g_sel=group*3+(row+2)%3;
-    }
-    else if(nav&OV_BTN_LEFT) {
-        const int group=g_sel/3, row=g_sel%3;
-        g_sel=(group^2)*3+row;
-    }
-    else if(nav&OV_BTN_RIGHT) {
-        const int group=g_sel/3, row=g_sel%3;
-        g_sel=(group^2)*3+row;
+    else if(nav&(OV_BTN_UP|OV_BTN_DOWN|OV_BTN_LEFT|OV_BTN_RIGHT)) {
+        const int columns=(g_page==PAGE_ONLINE||g_page==PAGE_WEAPON||g_page==PAGE_WORLD)?2:3;
+        const int rows=12/columns;
+        int column=g_sel/rows, row=g_sel%rows;
+        if(nav&OV_BTN_DOWN) row=(row+1)%rows;
+        else if(nav&OV_BTN_UP) row=(row+rows-1)%rows;
+        else if(nav&OV_BTN_LEFT) column=(column+columns-1)%columns;
+        else if(nav&OV_BTN_RIGHT) column=(column+1)%columns;
+        g_sel=column*rows+row;
     }
     else if(pressed&OV_BTN_L2) Adjust(-1);
     else if(pressed&OV_BTN_R2) Adjust(+1);
