@@ -169,17 +169,22 @@ static void BuildView() {
 }
 static void DrawViewList(ImDrawList* dl, float x, float y, float w, float h) {
     BuildView();
+    dl->PushClipRect(ImVec2(x,y),ImVec2(x+w,y+h),true);
     const char* heading=g_viewMode==1?"FAVORITES":g_viewMode==2?"RECENTLY USED":"SEARCH RESULTS";
     dl->AddText(ImVec2(x+8,y+5),C(224,197,245),heading);
     if(g_viewMode==3) {
-        char query[48]; snprintf(query,sizeof(query),"QUERY: %s",g_search[0]?g_search:"(press SQUARE to search)");
-        dl->AddText(ImVec2(x+w-210,y+5),C(169,145,190),query);
+        char query[48], queryFit[48]; snprintf(query,sizeof(query),"QUERY: %s",g_search[0]?g_search:"(press SQUARE to search)");
+        FitLabel(queryFit,sizeof(queryFit),query,w-150.0f);
+        const ImVec2 querySize=ImGui::CalcTextSize(queryFit);
+        dl->AddText(ImVec2(x+w-querySize.x-10,y+5),C(169,145,190),queryFit);
     }
     dl->AddLine(ImVec2(x,y+25),ImVec2(x+w,y+25),C(108,61,137,170),1.0f);
     if(!g_viewCount) {
         const char* empty=g_viewMode==1?"No favorites yet. Press L3 on any option to add one.":
             g_viewMode==2?"Recently selected options will appear here.":"No matches. Press SQUARE to enter a search.";
-        dl->AddText(ImVec2(x+12,y+48),C(174,158,190),empty);
+        char emptyFit[96]; FitLabel(emptyFit,sizeof(emptyFit),empty,w-24.0f);
+        dl->AddText(ImVec2(x+12,y+48),C(174,158,190),emptyFit);
+        dl->PopClipRect();
         return;
     }
     const int visible=(int)((h-42.0f)/31.0f)>1?(int)((h-42.0f)/31.0f):1;
@@ -194,11 +199,14 @@ static void DrawViewList(ImDrawList* dl, float x, float y, float w, float h) {
             dl->AddRectFilled(a,b,C(102,37,155,226),4.0f);
             dl->AddRect(a,b,C(190,118,239,170),4.0f,0,1.0f);
         }
-        dl->AddText(ImVec2(x+14,ry+6),index==g_sel?C(255,255,255):C(213,204,224),kLabels[p][item]);
-        char category[48]; snprintf(category,sizeof(category),"%s  /  %s",kPages[p],kRailNames[p==PAGE_SELF?0:p==PAGE_ONLINE?1:p==PAGE_VEHICLE?4:p==PAGE_WEAPON?5:p==PAGE_WORLD?9:10]);
+        char category[48], labelFit[64];
+        snprintf(category,sizeof(category),"%s  /  %s",kPages[p],kRailNames[p==PAGE_SELF?0:p==PAGE_ONLINE?1:p==PAGE_VEHICLE?4:p==PAGE_WEAPON?5:p==PAGE_WORLD?9:10]);
         const ImVec2 ts=ImGui::CalcTextSize(category);
+        FitLabel(labelFit,sizeof(labelFit),kLabels[p][item],w-ts.x-42.0f);
+        dl->AddText(ImVec2(x+14,ry+6),index==g_sel?C(255,255,255):C(213,204,224),labelFit);
         dl->AddText(ImVec2(x+w-ts.x-14,ry+6),C(158,139,177),category);
     }
+    dl->PopClipRect();
 }
 static void DrawKeyboard(ImDrawList* dl, float x, float y, float w) {
     const char* keys="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -_";
@@ -471,7 +479,7 @@ static void DrawMenu(uint32_t w,uint32_t h) {
     if(g_viewMode && g_viewCount>0) {
         const float scrollX=p.x+actualW-7.0f;
         dl->AddRectFilled(ImVec2(scrollX,contentY+4),ImVec2(scrollX+2.5f,contentY+cardsAreaH-4),C(61,43,74,205),2.0f);
-        const float thumbH=fmaxf(24.0f,cardsAreaH*(cardsAreaH/(g_viewCount*31.0f)));
+        const float thumbH=fminf(cardsAreaH-8.0f,fmaxf(24.0f,cardsAreaH*(cardsAreaH/(g_viewCount*31.0f))));
         const float maxScroll=fmaxf(1.0f,(float)g_viewCount-cardsAreaH/31.0f);
         const float thumbY=contentY+4+(cardsAreaH-8-thumbH)*(g_viewScroll/maxScroll);
         dl->AddRectFilled(ImVec2(scrollX,thumbY),ImVec2(scrollX+2.5f,thumbY+thumbH),Accent(235),2.0f);
@@ -526,7 +534,8 @@ static void DrawToast(uint32_t w) {
     dl->AddRect(ImVec2(x,y),ImVec2(x+width,y+height),C(166,73,226,alpha),8.0f);
     dl->AddRectFilled(ImVec2(x,y),ImVec2(x+4,y+height),C(194,96,255,alpha),3.0f);
     dl->AddText(ImVec2(x+15,y+9),C(222,178,255,alpha),"HAVIK  /  NOTIFICATION");
-    dl->AddText(ImVec2(x+15,y+31),C(245,240,250,alpha),msg);
+    char toastFit[128]; FitLabel(toastFit,sizeof(toastFit),msg,width-30.0f);
+    dl->AddText(ImVec2(x+15,y+31),C(245,240,250,alpha),toastFit);
     dl->AddRectFilled(ImVec2(x+9,y+height-5),ImVec2(x+width-9,y+height-3),C(72,52,88,alpha),1.0f);
     dl->AddRectFilled(ImVec2(x+9,y+height-5),ImVec2(x+9+(width-18)*(1.0f-age/duration),y+height-3),Accent(alpha),1.0f);
 }
