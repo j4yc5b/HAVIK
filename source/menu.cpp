@@ -22,7 +22,7 @@ static const char* kRailNames[13] = { "Player", "Players", "Network", "Add Ped",
 // Quick rail shortcuts map onto the seven implemented top-level pages.
 static const int kRailPage[13] = { 1, 2, 2, 1, 3, 4, 2, 6, 1, 5, 6, 6, 6 };
 static const char* kLabels[PAGE_COUNT][12] = {
- { "Welcome panel", "Show player card", "Compact layout", "Show status hints", "Accent animation", "Notification sounds", "Reset layout", "UI scale", "Show FPS", "Show controller hints", "Reduce motion", "Save interface" },
+ { "Welcome panel", "Show player card", "Compact layout", "Show status hints", "Accent animation", "Notification duration", "Reset layout", "UI scale", "Show FPS", "Show controller hints", "Reduce motion", "Save interface" },
  { "Player information", "Show name", "Show rank", "Show session", "Movement section", "Appearance section", "Utility section", "Show coordinates", "Player card", "Highlight active page", "Compact labels", "Reset page" },
  { "Session information", "Show session card", "Player list panel", "Sort players", "Join section", "Report section", "Network section", "Show player count", "Compact player rows", "Highlight friends", "Show session hints", "Refresh display" },
  { "Vehicle information", "Show vehicle card", "Vehicle list panel", "Sort vehicles", "Handling section", "Appearance section", "Garage section", "Show vehicle name", "Compact vehicle rows", "Highlight current", "Show vehicle hints", "Refresh display" },
@@ -44,6 +44,7 @@ static bool g_railFocus = false;
 static int g_lastSel[PAGE_COUNT] = {};
 static uint32_t g_navHeldButton = 0;
 static uint64_t g_navNextAt = 0;
+static uint64_t g_navHeldAt = 0;
 static float g_fps = 0.0f;
 static uint32_t g_prevButtons = 0;
 static uint64_t g_circleDownAt = 0;
@@ -64,6 +65,8 @@ static char g_search[32] = {};
 static bool g_searchKeyboard = false;
 static int g_keyboardSel = 0;
 static float g_pageAnim = 1.0f;
+static float g_subAnim = 0.0f;
+static float g_toastDuration = 3.2f;
 static uint64_t g_optionsDownAt = 0;
 static bool g_optionsTracking = false, g_optionsLongFired = false;
 static char g_toastQueue[5][160] = {};
@@ -108,7 +111,7 @@ static void LoadConfig() {
     memcpy(g_selectors, cfg.selectors, sizeof(g_selectors));
     memcpy(g_favorites, cfg.favorites, sizeof(g_favorites));
     memcpy(g_lastSel, cfg.lastSel, sizeof(g_lastSel));
-    for(int p=0;p<PAGE_COUNT;p++) { if(g_lastSel[p]<0||g_lastSel[p]>=12) g_lastSel[p]=0; for(int i=0;i<12;i++) { if(g_sliders[p][i]<0.0f) g_sliders[p][i]=0.0f; if(g_sliders[p][i]>1.0f) g_sliders[p][i]=1.0f; if(g_selectors[p][i]<0||g_selectors[p][i]>=3) g_selectors[p][i]=0; } }
+    for(int p=0;p<PAGE_COUNT;p++) { if(g_lastSel[p]<0||g_lastSel[p]>=12) g_lastSel[p]=0; for(int i=0;i<12;i++) { if(g_sliders[p][i]<0.0f) g_sliders[p][i]=0.0f; if(g_sliders[p][i]>1.0f) g_sliders[p][i]=1.0f; const int maxChoice=(p==PAGE_SETTINGS&&(i==1||i==5))?4:3; if(g_selectors[p][i]<0||g_selectors[p][i]>=maxChoice) g_selectors[p][i]=0; } }
     if (cfg.page >= 0 && cfg.page < PAGE_COUNT) g_page = cfg.page;
     g_sel = g_lastSel[g_page];
     SyncRailToPage();
@@ -212,10 +215,10 @@ static uint32_t NavigationRepeat(uint32_t buttons, uint32_t pressed) {
     const uint32_t held=(raw&OV_BTN_UP)?OV_BTN_UP:(raw&OV_BTN_DOWN)?OV_BTN_DOWN:(raw&OV_BTN_LEFT)?OV_BTN_LEFT:(raw&OV_BTN_RIGHT)?OV_BTN_RIGHT:0;
     const uint32_t edge=(pressed&OV_BTN_UP)?OV_BTN_UP:(pressed&OV_BTN_DOWN)?OV_BTN_DOWN:(pressed&OV_BTN_LEFT)?OV_BTN_LEFT:(pressed&OV_BTN_RIGHT)?OV_BTN_RIGHT:0;
     const uint64_t now=sceKernelGetProcessTime();
-    if(!held) { g_navHeldButton=0; g_navNextAt=0; return 0; }
-    if(edge) { g_navHeldButton=held; g_navNextAt=now+300000; return edge; }
-    if(held!=g_navHeldButton) { g_navHeldButton=held; g_navNextAt=now+300000; return 0; }
-    if(now>=g_navNextAt) { g_navNextAt=now+110000; return held; }
+    if(!held) { g_navHeldButton=0; g_navHeldAt=0; g_navNextAt=0; return 0; }
+    if(edge) { g_navHeldButton=held; g_navHeldAt=now; g_navNextAt=now+300000; return edge; }
+    if(held!=g_navHeldButton) { g_navHeldButton=held; g_navHeldAt=now; g_navNextAt=now+300000; return 0; }
+    if(now>=g_navNextAt) { const uint64_t interval=(now-g_navHeldAt>=1000000)?65000:110000; g_navNextAt=now+interval; return held; }
     return 0;
 }
 
@@ -281,8 +284,8 @@ static void DrawCard(ImDrawList* dl, ImVec2 p, ImVec2 sz, const char* title, int
             const float bx=right-barW, by=y+21.0f;
             dl->AddRectFilled(ImVec2(bx,by),ImVec2(right,by+2),C(74,56,88),1.0f);
             dl->AddRectFilled(ImVec2(bx,by),ImVec2(bx+barW*g_sliders[page][idx],by+2),C(190,93,255),1.0f);
-        } else if(page==PAGE_SETTINGS && idx==1) {
-            const char* val=ThemeName(); const ImVec2 ts=ImGui::CalcTextSize(val);
+        } else if(page==PAGE_SETTINGS && (idx==1||idx==5)) {
+            const char* val=idx==1?ThemeName():(g_selectors[page][idx]==0?"2.0s":g_selectors[page][idx]==1?"3.2s":"5.0s"); const ImVec2 ts=ImGui::CalcTextSize(val);
             dl->AddRectFilled(ImVec2(right-ts.x-14,y+5),ImVec2(right+3,y+21),Accent(190),4.0f);
             dl->AddText(ImVec2(right-ts.x-7,y+7),C(255,245,255),val);
         } else if(idx==6 || idx==11) {
@@ -402,15 +405,16 @@ static void DrawMenu(uint32_t w,uint32_t h) {
     }
     if(g_searchKeyboard) DrawKeyboard(dl,contentX,contentY,contentW);
     if(g_submenu>=0) {
-        const float sw=260.0f, sh=218.0f, sx=contentX+(contentW-sw)*0.5f, sy=contentY+(cardsAreaH-sh)*0.5f;
+        const float subEase=g_subAnim*g_subAnim*(3.0f-2.0f*g_subAnim);
+        const float sw=260.0f, sh=218.0f, sx=contentX+(contentW-sw)*0.5f, sy=contentY+(cardsAreaH-sh)*0.5f+(1.0f-subEase)*12.0f;
         const char* actions[6]={"SAVE CONFIGURATION","LOAD CONFIGURATION","RESET THIS CATEGORY","RESET ALL PREFERENCES","CHANGE ACCENT COLOR","INCREASE MENU SCALE"};
         dl->AddRectFilled(ImVec2(sx,sy),ImVec2(sx+sw,sy+sh),C(12,8,20,250),8.0f);
         dl->AddRect(ImVec2(sx,sy),ImVec2(sx+sw,sy+sh),Accent(),8.0f,0,1.2f);
-        dl->AddText(ImVec2(sx+13,sy+11),C(245,232,255),kLabels[g_page][g_submenu]);
+        dl->AddText(ImVec2(sx+13,sy+11),C(245,232,255,(int)(255*subEase)),kLabels[g_page][g_submenu]);
         for(int i=0;i<6;i++) {
             const float ry=sy+42+i*27.0f;
-            if(i==g_subSel) dl->AddRectFilled(ImVec2(sx+8,ry),ImVec2(sx+sw-8,ry+23),Accent(210),4.0f);
-            dl->AddText(ImVec2(sx+16,ry+5),i==g_subSel?C(255,255,255):C(205,190,218),actions[i]);
+            if(i==g_subSel) dl->AddRectFilled(ImVec2(sx+8,ry),ImVec2(sx+sw-8,ry+23),Accent((int)(210*subEase)),4.0f);
+            dl->AddText(ImVec2(sx+16,ry+5),i==g_subSel?C(255,255,255,(int)(255*subEase)):C(205,190,218,(int)(255*subEase)),actions[i]);
         }
     }
     if(g_pageAnim<0.98f) {
@@ -447,8 +451,9 @@ static void DrawToast(uint32_t w) {
     if(msg[0] && !at) { g_toastAt=now; at=now; }
     UnlockToast();
     if(!msg[0] || !at) return;
+    const float duration=g_toastDuration;
     const float age=(float)(now-at)/1000000.0f;
-    if(age>3.2f) {
+    if(age>duration) {
         LockToast();
         if(g_toastHead!=g_toastTail) {
             strncpy(g_toast,g_toastQueue[g_toastHead],sizeof(g_toast)-1);
@@ -460,7 +465,7 @@ static void DrawToast(uint32_t w) {
     }
     float a=1.0f;
     if(age<0.18f) a=age/0.18f;
-    else if(age>2.65f) a=(3.2f-age)/0.55f;
+    else if(age>duration-0.55f) a=(duration-age)/0.55f;
     if(a<0) a=0; if(a>1) a=1;
     const float width=300.0f, height=66.0f;
     const float x=28.0f-(1.0f-a)*24.0f, y=28.0f;
@@ -472,7 +477,7 @@ static void DrawToast(uint32_t w) {
     dl->AddText(ImVec2(x+15,y+9),C(222,178,255,alpha),"HAVIK  /  NOTIFICATION");
     dl->AddText(ImVec2(x+15,y+31),C(245,240,250,alpha),msg);
     dl->AddRectFilled(ImVec2(x+9,y+height-5),ImVec2(x+width-9,y+height-3),C(72,52,88,alpha),1.0f);
-    dl->AddRectFilled(ImVec2(x+9,y+height-5),ImVec2(x+9+(width-18)*(1.0f-age/3.2f),y+height-3),C(183,90,247,alpha),1.0f);
+    dl->AddRectFilled(ImVec2(x+9,y+height-5),ImVec2(x+9+(width-18)*(1.0f-age/duration),y+height-3),Accent(alpha),1.0f);
 }
 static void ResetPage(int page) {
     if(page<0||page>=PAGE_COUNT) return;
@@ -508,7 +513,7 @@ static const char* ItemHint(int page,int item) {
 static void Adjust(int dir) {
     RecordRecent(g_page,g_sel);
     const int i=g_sel, p=g_page;
-    if(p==PAGE_SETTINGS && i==1) { g_selectors[p][i]=(g_selectors[p][i]+dir+4)%4; OvNotify("Accent: %s",ThemeName()); return; }
+    if(p==PAGE_SETTINGS && (i==1||i==5)) { const int maxChoice=i==1?4:3; g_selectors[p][i]=(g_selectors[p][i]+dir+maxChoice)%maxChoice; if(i==1) OvNotify("Accent: %s",ThemeName()); else OvNotify("Notification duration: %s",g_selectors[p][i]==0?"2 seconds":g_selectors[p][i]==1?"3.2 seconds":"5 seconds"); return; }
     if(i==7) {
         g_sliders[p][i]+=0.05f*(float)dir;
         if(g_sliders[p][i]<0.0f)g_sliders[p][i]=0.0f;
@@ -534,6 +539,7 @@ void Init() {
     s.WindowPadding=ImVec2(0,0); s.Colors[ImGuiCol_WindowBg]=ImVec4(0.035f,0.025f,0.055f,0.96f);
     for(int p=0;p<PAGE_COUNT;p++) { g_sliders[p][7]=0.50f; g_values[p][1]=true; g_values[p][4]=true; for(int i=0;i<12;i++) g_toggleAnim[p][i]=g_values[p][i]?1.0f:0.0f; }
     LoadConfig();
+    g_toastDuration=g_selectors[PAGE_SETTINGS][5]==0?2.0f:g_selectors[PAGE_SETTINGS][5]==1?3.2f:5.0f;
     OvLog("[HAVIK] UI context ready");
 }
 bool IsOpen(){return g_open;}
@@ -690,6 +696,9 @@ ImDrawData* Frame(uint32_t w,uint32_t h) {
     const float target=g_open?1.0f:0.0f;
     const float speed=io.DeltaTime*9.0f;
     const float toggleStep=1.0f-expf(-io.DeltaTime*15.0f);
+    const float subTarget=g_submenu>=0?1.0f:0.0f;
+    g_subAnim+=(subTarget-g_subAnim)*(1.0f-expf(-io.DeltaTime*16.0f));
+    g_toastDuration=g_selectors[PAGE_SETTINGS][5]==0?2.0f:g_selectors[PAGE_SETTINGS][5]==1?3.2f:5.0f;
     g_pageAnim+=(1.0f-g_pageAnim)*(g_values[PAGE_SETTINGS][10]?1.0f:(1.0f-expf(-io.DeltaTime*13.0f)));
     for(int p=0;p<PAGE_COUNT;p++) for(int i=0;i<12;i++) { const float goal=g_values[p][i]?1.0f:0.0f; g_toggleAnim[p][i]+=(goal-g_toggleAnim[p][i])*toggleStep; if(fabsf(goal-g_toggleAnim[p][i])<0.002f) g_toggleAnim[p][i]=goal; }
     g_openAnim+=(target-g_openAnim)*(g_values[PAGE_SETTINGS][10]?1.0f:((speed>1.0f)?1.0f:speed));
