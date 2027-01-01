@@ -532,10 +532,12 @@ static const char* ThemeName() {
     return names[g_selectors[PAGE_SETTINGS][1]%4];
 }
 static const char* ItemHint(int page,int item) {
+    if(page==PAGE_SETTINGS&&item==1) return "Use L2/R2 to choose the HAVIK accent palette.";
+    if(page==PAGE_SETTINGS&&item==5) return "Use L2/R2 to change notification duration.";
+    if(page==PAGE_SETTINGS&&item==7) return "Use L2/R2 to adjust menu scale.";
     if(item==7) return "Use L2/R2 to adjust this value.";
     if(item==3||item==9) return "Use L2/R2 to cycle available choices.";
     if(item==4||item==5||item==6||item==10||item==11) return "Press X to open this submenu.";
-    if(page==PAGE_SETTINGS&&item==1) return "Choose the HAVIK accent palette.";
     return "Press X to toggle. L3 adds or removes this option from favorites.";
 }
 static void Adjust(int dir) {
