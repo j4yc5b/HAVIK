@@ -77,6 +77,12 @@ static bool g_searchKeyboard = false;
 static int g_keyboardSel = 0;
 static float g_pageAnim = 1.0f;
 static float g_subAnim = 0.0f;
+static const int kSubItemCount = 6;
+static const char* kSubLabels[kSubItemCount] = { "Example toggle", "Display indicator", "Show notification", "Effect intensity", "Advanced option", "Overlay opacity" };
+static bool g_subValues[12][kSubItemCount] = {};
+static float g_subToggleAnim[12][kSubItemCount] = {};
+static float g_subSliders[12][kSubItemCount] = { {0,0,0,0.50f,0,0.75f} };
+static float g_subSliderAnim[12][kSubItemCount] = { {0,0,0,0.50f,0,0.75f} };
 static float g_viewScroll = 0.0f;
 static int g_configSlot = 0;
 static float g_toastDuration = 3.2f;
@@ -380,6 +386,70 @@ static const char* kVisualDescriptions[12] = {
     "Lua section overview.",
     "HAVIK interface settings."
 };
+
+static void DrawSubmenu(ImDrawList* dl, const ImVec2& menuPos, float menuW, float menuY,
+                        float menuH, float scale, float rowsY, float rowH, uint32_t screenW) {
+    if(g_submenu<0 || g_submenu>=12 || g_subAnim<=0.005f) return;
+    const float panelW=226.0f*scale, panelH=250.0f*scale;
+    const bool openRight=(menuPos.x+menuW*0.5f)<((float)screenW*0.5f);
+    const float baseX=openRight?(menuPos.x+menuW+10.0f*scale):(menuPos.x-panelW-10.0f*scale);
+    const float targetY=menuY+rowsY-menuY+(float)g_sel*rowH+rowH*0.5f-panelH*0.5f;
+    float panelY=targetY;
+    if(panelY<5.0f) panelY=5.0f;
+    const float maxY=fmaxf(5.0f,(float)g_screenH-panelH-5.0f);
+    if(panelY>maxY) panelY=maxY;
+    const float slide=(1.0f-g_subAnim)*24.0f*scale*(openRight?-1.0f:1.0f);
+    const float px=baseX+slide, py=panelY;
+    const int alpha=(int)(248.0f*g_subAnim);
+    const ImVec2 a(px,py), b(px+panelW,py+panelH);
+    dl->AddRectFilled(ImVec2(px+2,py+3),ImVec2(px+panelW+2,py+panelH+3),C(0,0,0,(int)(110*g_subAnim)),6.0f*scale);
+    dl->AddRectFilled(a,b,C(13,10,19,alpha),5.5f*scale);
+    dl->AddRect(a,b,C(125,69,173,alpha),5.5f*scale,0,1.0f*scale);
+    dl->AddRectFilled(ImVec2(px+1.0f*scale,py+1.0f*scale),
+        ImVec2(px+panelW-1.0f*scale,py+35.0f*scale),C(28,17,40,alpha),5.0f*scale);
+    dl->AddRectFilled(ImVec2(px+1.0f*scale,py+27.0f*scale),
+        ImVec2(px+panelW-1.0f*scale,py+36.0f*scale),C(28,17,40,alpha));
+    const char* title=kVisualCategories[g_submenu];
+    const ImVec2 titleSize=ImGui::CalcTextSize(title);
+    dl->AddText(ImVec2(px+(panelW-titleSize.x)*0.5f,py+11.0f*scale),
+        C(246,237,255,alpha),title);
+    dl->AddLine(ImVec2(px+9.0f*scale,py+37.0f*scale),
+        ImVec2(px+panelW-9.0f*scale,py+37.0f*scale),C(105,67,133,(int)(180*g_subAnim)),1.0f*scale);
+    const float rowTop=py+43.0f*scale, rowHSub=32.0f*scale;
+    for(int i=0;i<kSubItemCount;i++) {
+        const float ry=rowTop+(float)i*rowHSub;
+        const ImVec2 ra(px+6.0f*scale,ry), rb(px+panelW-6.0f*scale,ry+27.0f*scale);
+        if(i==g_subSel) {
+            dl->AddRectFilled(ra,rb,C(88,43,126,(int)(210*g_subAnim)),3.5f*scale);
+            dl->AddRect(ra,rb,C(184,126,226,(int)(150*g_subAnim)),3.5f*scale,0,0.8f*scale);
+        }
+        dl->AddText(ImVec2(px+14.0f*scale,ry+7.0f*scale),
+            C(i==g_subSel?255:213,i==g_subSel?250:205,i==g_subSel?255:222,alpha),kSubLabels[i]);
+        if(i==3 || i==5) {
+            const float trackW=58.0f*scale, trackH=3.0f*scale;
+            const float tx=px+panelW-trackW-12.0f*scale, ty=ry+20.0f*scale;
+            dl->AddRectFilled(ImVec2(tx,ty),ImVec2(tx+trackW,ty+trackH),C(67,55,78,alpha),1.5f*scale);
+            const float value=g_subSliderAnim[g_submenu][i];
+            dl->AddRectFilled(ImVec2(tx,ty),ImVec2(tx+trackW*value,ty+trackH),
+                C(190,111,244,alpha),1.5f*scale);
+        } else {
+            const float box=15.0f*scale;
+            const float bx=px+panelW-28.0f*scale, by=ry+6.0f*scale;
+            dl->AddRect(ImVec2(bx,by),ImVec2(bx+box,by+box),C(174,151,190,alpha),2.0f*scale,0,1.0f*scale);
+            const float inset=3.0f*scale;
+            const float fill=g_subToggleAnim[g_submenu][i];
+            if(fill>0.005f) {
+                dl->AddRectFilled(ImVec2(bx+inset,by+inset),ImVec2(bx+box-inset,by+box-inset),
+                    C(174,105,231,(int)(255.0f*fill*g_subAnim)),1.0f*scale);
+            }
+        }
+    }
+    const char* hint="X TOGGLE   LEFT/RIGHT ADJUST";
+    const ImVec2 hs=ImGui::CalcTextSize(hint);
+    dl->AddText(ImVec2(px+(panelW-hs.x*scale)*0.5f,py+panelH-17.0f*scale),
+        C(163,146,181,(int)(alpha*0.9f)),hint);
+}
+
 static void DrawMenu(uint32_t w,uint32_t h) {
     const float fitW=(float)w*0.90f/384.0f;
     const float fitH=(float)h*0.90f/512.0f;
@@ -488,6 +558,7 @@ static void DrawMenu(uint32_t w,uint32_t h) {
         dl->AddText(ImVec2(p.x+actualW-43.0f*scale,p.y+8.0f*scale),C(255,255,255,255),"MOVE");
     }
     dl->AddRect(p,ImVec2(p.x+actualW,p.y+actualH),C(66,35,117,245),cornerRadius,0,1.0f*scale);
+    DrawSubmenu(dl,p,actualW,y,actualH,scale,rowsY,rowH,w);
 
     ImGui::End();
     ImGui::PopStyleColor();
@@ -629,6 +700,8 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t,bool touchActive,uint16_t touchX
         const uint32_t combo=OV_BTN_DOWN|OV_BTN_CROSS;
         if((buttons&combo)==combo && (prev&combo)!=combo) {
             g_open=true;
+            g_submenu=-1;
+            g_subAnim=0.0f;
             g_sel=3;
             g_circleTracking=false;
             g_circleLongFired=false;
@@ -657,9 +730,15 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t,bool touchActive,uint16_t touchX
     }
     if(g_circleTracking) {
         if(!g_circleLongFired) {
-            g_open=false;
-            OvNotify("HAVIK closed");
-            OvLog("[HAVIK] menu closed (Circle tap)");
+            if(g_submenu>=0) {
+                g_submenu=-1;
+                OvNotify("Back");
+                OvLog("[HAVIK] submenu closed (Circle tap)");
+            } else {
+                g_open=false;
+                OvNotify("HAVIK closed");
+                OvLog("[HAVIK] menu closed (Circle tap)");
+            }
         }
         g_circleTracking=false;
         g_circleDownAt=0;
@@ -716,10 +795,27 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t,bool touchActive,uint16_t touchX
         g_dragTouching=false;
     }
 
-    if(nav&OV_BTN_DOWN) g_sel=(g_sel+1)%12;
-    else if(nav&OV_BTN_UP) g_sel=(g_sel+11)%12;
-
-    // This is a visual-only menu: all category rows are intentionally inert.
+    if(g_submenu>=0) {
+        if(nav&OV_BTN_DOWN) g_subSel=(g_subSel+1)%kSubItemCount;
+        else if(nav&OV_BTN_UP) g_subSel=(g_subSel+kSubItemCount-1)%kSubItemCount;
+        if(nav&OV_BTN_LEFT) {
+            if(g_subSel==3||g_subSel==5) { float& v=g_subSliders[g_submenu][g_subSel]; v=fmaxf(0.0f,v-0.05f); }
+        } else if(nav&OV_BTN_RIGHT) {
+            if(g_subSel==3||g_subSel==5) { float& v=g_subSliders[g_submenu][g_subSel]; v=fminf(1.0f,v+0.05f); }
+        }
+        if(pressed&OV_BTN_CROSS) {
+            if(g_subSel!=3&&g_subSel!=5) g_subValues[g_submenu][g_subSel]=!g_subValues[g_submenu][g_subSel];
+        }
+    } else {
+        if(nav&OV_BTN_DOWN) g_sel=(g_sel+1)%12;
+        else if(nav&OV_BTN_UP) g_sel=(g_sel+11)%12;
+        if(pressed&OV_BTN_CROSS) {
+            g_submenu=g_sel;
+            g_subSel=0;
+            g_subAnim=0.0f;
+            OvNotify("%s opened",kVisualCategories[g_submenu]);
+        }
+    }
     return 0xFFFFFFFFu;
 }
 ImDrawData* Frame(uint32_t w,uint32_t h) {
@@ -740,6 +836,13 @@ ImDrawData* Frame(uint32_t w,uint32_t h) {
     g_toastDuration=g_selectors[PAGE_SETTINGS][5]==0?2.0f:g_selectors[PAGE_SETTINGS][5]==1?3.2f:5.0f;
     g_pageAnim+=(1.0f-g_pageAnim)*(g_values[PAGE_SETTINGS][10]?1.0f:(1.0f-expf(-io.DeltaTime*13.0f)));
     for(int p=0;p<PAGE_COUNT;p++) for(int i=0;i<12;i++) { const float goal=g_values[p][i]?1.0f:0.0f; g_toggleAnim[p][i]+=(goal-g_toggleAnim[p][i])*toggleStep; if(fabsf(goal-g_toggleAnim[p][i])<0.002f) g_toggleAnim[p][i]=goal; }
+    for(int p=0;p<12;p++) for(int i=0;i<kSubItemCount;i++) {
+        const float toggleGoal=g_subValues[p][i]?1.0f:0.0f;
+        g_subToggleAnim[p][i]+=(toggleGoal-g_subToggleAnim[p][i])*toggleStep;
+        if(fabsf(toggleGoal-g_subToggleAnim[p][i])<0.002f) g_subToggleAnim[p][i]=toggleGoal;
+        g_subSliderAnim[p][i]+=(g_subSliders[p][i]-g_subSliderAnim[p][i])*toggleStep;
+        if(fabsf(g_subSliders[p][i]-g_subSliderAnim[p][i])<0.002f) g_subSliderAnim[p][i]=g_subSliders[p][i];
+    }
     g_openAnim+=(target-g_openAnim)*(g_values[PAGE_SETTINGS][10]?1.0f:((speed>1.0f)?1.0f:speed));
     ImGui::NewFrame();
     if(g_openAnim>0.01f) DrawMenu(w,h);
