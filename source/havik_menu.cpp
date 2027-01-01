@@ -4,8 +4,6 @@
 #include "ov_pad.h"
 #include "havik_ui.h"
 #include "imgui.h"
-#include <time.h> // Declare POSIX nanosleep before libc++ threading headers.
-#include <atomic>
 #include <stdint.h>
 #include <orbis/libkernel.h>
 
@@ -15,17 +13,26 @@ __asm__(".section .rodata\n.balign 16\n.global ov_font_noto\n.hidden ov_font_not
         ".global ov_font_noto_end\n.hidden ov_font_noto_end\nov_font_noto_end:\n");
 
 namespace {
-std::atomic<bool> g_open{false};
-std::atomic<uint32_t> g_previousButtons{0};
-std::atomic<uint32_t> g_held{0};
-std::atomic<uint32_t> g_pressed{0};
-std::atomic<uint32_t> g_suppressedChord{0};
-std::atomic<uint64_t> g_circleStartedUs{0};
-std::atomic<bool> g_backRequested{false};
-std::atomic<bool> g_suppressCircleUntilRelease{false};
+bool g_open = false;
+uint32_t g_previousButtons = 0;
+uint32_t g_held = 0;
+uint32_t g_pressed = 0;
+uint32_t g_suppressedChord = 0;
+uint64_t g_circleStartedUs = 0;
+bool g_backRequested = false;
+bool g_suppressCircleUntilRelease = false;
 
 constexpr uint32_t kOpenChord = OV_BTN_DOWN | OV_BTN_CROSS;
 constexpr uint64_t kCloseHoldUs = 500000;
+
+template <typename T>
+T AtomicLoad(T* value) {
+    return __atomic_load_n(value, __ATOMIC_ACQUIRE);
+}
+template <typename T>
+void AtomicStore(T* target, T value) {
+    __atomic_store_n(target, value, __ATOMIC_RELEASE);
+}
 
 void ApplyKey(ImGuiIO& io, ImGuiKey key, uint32_t held, uint32_t pressed,
               uint32_t button) {
@@ -56,7 +63,7 @@ void Init() {
 }
 
 bool IsOpen() {
-    return g_open.load(std::memory_order_acquire);
+    return AtomicLoad(&g_open);
 }
 
 void SetFps(float) {
@@ -65,67 +72,68 @@ void SetFps(float) {
 
 uint32_t OnPad(uint32_t buttons, uint8_t, uint8_t) {
     const uint32_t previous =
-        g_previousButtons.exchange(buttons, std::memory_order_acq_rel);
+        __atomic_exchange_n(&g_previousButtons, buttons, __ATOMIC_ACQ_REL);
     const uint32_t pressed = buttons & ~previous;
-    const bool wasOpen = g_open.load(std::memory_order_acquire);
+    const bool wasOpen = AtomicLoad(&g_open);
 
     if (!wasOpen) {
-        if (g_suppressCircleUntilRelease.load(std::memory_order_acquire)) {
+        if (AtomicLoad(&g_suppressCircleUntilRelease)) {
             if (buttons & OV_BTN_CIRCLE)
                 return 0xFFFFFFFFu;
-            g_suppressCircleUntilRelease.store(false, std::memory_order_release);
+            AtomicStore(&g_suppressCircleUntilRelease, false);
         }
         if ((buttons & kOpenChord) == kOpenChord &&
             (previous & kOpenChord) != kOpenChord) {
-            g_suppressedChord.store(buttons & kOpenChord,
-                                    std::memory_order_release);
-            g_held.store(0, std::memory_order_release);
-            g_pressed.store(0, std::memory_order_release);
-            g_circleStartedUs.store(0, std::memory_order_release);
-            g_backRequested.store(false, std::memory_order_release);
-            g_open.store(true, std::memory_order_release);
+            AtomicStore(&g_suppressedChord, buttons & kOpenChord);
+            AtomicStore(&g_held, 0u);
+            AtomicStore(&g_pressed, 0u);
+            AtomicStore(&g_circleStartedUs, uint64_t(0));
+            AtomicStore(&g_backRequested, false);
+            AtomicStore(&g_open, true);
             OvLog("[HAVIK] menu opened");
             return 0xFFFFFFFFu;
         }
         return 0;
     }
 
-    uint32_t suppressed = g_suppressedChord.load(std::memory_order_relaxed);
+    // Do not let the opening DOWN+CROSS chord leak into the first menu frame.
+    uint32_t suppressed = AtomicLoad(&g_suppressedChord);
     suppressed &= buttons;
-    g_suppressedChord.store(suppressed, std::memory_order_release);
+    AtomicStore(&g_suppressedChord, suppressed);
     const uint32_t menuButtons = buttons & ~suppressed;
     const uint32_t menuPressed = pressed & ~suppressed;
-    g_held.store(menuButtons, std::memory_order_release);
-    g_pressed.fetch_or(menuPressed, std::memory_order_release);
+    AtomicStore(&g_held, menuButtons);
+    __atomic_fetch_or(&g_pressed, menuPressed, __ATOMIC_RELEASE);
 
     const uint64_t now = sceKernelGetProcessTime();
     if (buttons & OV_BTN_CIRCLE) {
-        uint64_t started = g_circleStartedUs.load(std::memory_order_relaxed);
+        const uint64_t started = AtomicLoad(&g_circleStartedUs);
         if (started == 0) {
             uint64_t empty = 0;
-            g_circleStartedUs.compare_exchange_strong(
-                empty, now, std::memory_order_acq_rel);
+            __atomic_compare_exchange_n(
+                &g_circleStartedUs, &empty, now, false,
+                __ATOMIC_ACQ_REL, __ATOMIC_RELAXED);
         } else if (now - started >= kCloseHoldUs) {
-            g_open.store(false, std::memory_order_release);
-            g_held.store(0, std::memory_order_release);
-            g_pressed.store(0, std::memory_order_release);
-            g_circleStartedUs.store(0, std::memory_order_release);
-            g_suppressedChord.store(0, std::memory_order_release);
-            g_suppressCircleUntilRelease.store(true, std::memory_order_release);
+            AtomicStore(&g_open, false);
+            AtomicStore(&g_held, 0u);
+            AtomicStore(&g_pressed, 0u);
+            AtomicStore(&g_circleStartedUs, uint64_t(0));
+            AtomicStore(&g_suppressedChord, 0u);
+            AtomicStore(&g_suppressCircleUntilRelease, true);
             OvLog("[HAVIK] menu closed by Circle hold");
         }
     } else {
         const uint64_t started =
-            g_circleStartedUs.exchange(0, std::memory_order_acq_rel);
+            __atomic_exchange_n(&g_circleStartedUs, uint64_t(0), __ATOMIC_ACQ_REL);
         if (started != 0 && now - started < kCloseHoldUs)
-            g_backRequested.store(true, std::memory_order_release);
+            AtomicStore(&g_backRequested, true);
     }
 
     return 0xFFFFFFFFu;
 }
 
 ImDrawData* Frame(uint32_t width, uint32_t height) {
-    if (!g_open.load(std::memory_order_acquire) || width == 0 || height == 0)
+    if (!AtomicLoad(&g_open) || width == 0 || height == 0)
         return nullptr;
 
     void* fontTexture = OvGnm::FontTexture();
@@ -139,9 +147,10 @@ ImDrawData* Frame(uint32_t width, uint32_t height) {
     io.Fonts->SetTexID((ImTextureID)(intptr_t)fontTexture);
     io.BackendRendererName = "HAVIK / VansOverlay OpenGNM";
 
-    const uint32_t held = g_held.load(std::memory_order_acquire);
-    const uint32_t pressed = g_pressed.exchange(0, std::memory_order_acq_rel);
-    if (g_backRequested.exchange(false, std::memory_order_acq_rel))
+    const uint32_t held = AtomicLoad(&g_held);
+    const uint32_t pressed =
+        __atomic_exchange_n(&g_pressed, 0u, __ATOMIC_ACQ_REL);
+    if (__atomic_exchange_n(&g_backRequested, false, __ATOMIC_ACQ_REL))
         HavikUI::Back();
 
     ApplyKey(io, ImGuiKey_UpArrow, held, pressed, OV_BTN_UP);
