@@ -1,0 +1,16 @@
+/* Phase 0 protection: only the module entry (_init/_fini from crtprx, which call
+   module_start/module_stop internally) and the GoldHEN plugin metadata stay
+   exported. Everything else - including prebuilt GoldHEN_Hook archive symbols
+   and incbin asset symbols - is localized so create-fself emits no NID exports
+   for them. */
+{
+  global:
+    _init;
+    _fini;
+    g_pluginName;
+    g_pluginDesc;
+    g_pluginAuth;
+    g_pluginVersion;
+  local:
+    *;
+};
