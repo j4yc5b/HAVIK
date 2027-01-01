@@ -721,6 +721,10 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t) {
 }
 ImDrawData* Frame(uint32_t w,uint32_t h) {
     if(!OvGnm::FontTexture()) return nullptr;
+    LockToast();
+    const bool hasToast=g_toast[0]!=0;
+    UnlockToast();
+    if(!g_open && g_openAnim<=0.01f && !hasToast) return nullptr;
     ImGuiIO& io=ImGui::GetIO();
     io.DisplaySize=ImVec2((float)w,(float)h); io.DeltaTime=1.0f/60.0f;
     io.Fonts->SetTexID((ImTextureID)(intptr_t)OvGnm::FontTexture());
