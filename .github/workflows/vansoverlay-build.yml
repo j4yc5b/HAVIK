@@ -1,0 +1,86 @@
+name: Build Standalone VansOverlay PRX
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "vendor/VansOverlay-Plugin-Base.7z"
+
+permissions:
+  contents: write
+
+jobs:
+  build-vansoverlay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Verify this branch contains no HAVIK build sources
+        run: |
+          test ! -e Makefile
+          test ! -e source
+          test ! -e imgui
+          test ! -e tests
+          test -s vendor/VansOverlay-Plugin-Base.7z
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld llvm make p7zip-full
+
+      - name: Install OpenOrbis toolchain
+        run: |
+          curl -fsSL https://github.com/illusion0001/OpenOrbis-PS4-Toolchain/releases/latest/download/toolchain.tar.gz | tar xz
+          echo "OO_PS4_TOOLCHAIN=$PWD/OpenOrbis/PS4Toolchain" >> "$GITHUB_ENV"
+
+      - name: Install GoldHEN Plugins SDK
+        run: |
+          git clone --depth 1 https://github.com/GoldHEN/GoldHEN_Plugins_SDK.git GoldHEN-SDK
+          make -C GoldHEN-SDK
+          echo "GOLDHEN_SDK=$PWD/GoldHEN-SDK" >> "$GITHUB_ENV"
+
+      - name: Extract and validate VansOverlay source
+        run: |
+          mkdir -p vendor/extracted
+          7z x vendor/VansOverlay-Plugin-Base.7z -ovendor/extracted -y
+          BUILD_SCRIPT="$(find vendor/extracted -type f -name build_linux.sh -print -quit)"
+          test -n "$BUILD_SCRIPT"
+          PROJECT_DIR="$(dirname "$BUILD_SCRIPT")"
+          echo "VANSOVERLAY_DIR=$PWD/$PROJECT_DIR" >> "$GITHUB_ENV"
+          test -s "$PROJECT_DIR/README.md"
+          test -s "$PROJECT_DIR/source/main.cpp"
+          test -s "$PROJECT_DIR/source/menu.cpp"
+          test -s "$PROJECT_DIR/source/ov_gnm.cpp"
+          test -s "$PROJECT_DIR/source/ov_hooks.cpp"
+          test -s "$PROJECT_DIR/third_party/imgui/imgui.cpp"
+          test -s "$PROJECT_DIR/third_party/opengnm/src/driver_orbis.c"
+          test -s "$PROJECT_DIR/third_party/fonts/NotoSans-Regular.ttf"
+          echo "Validated VansOverlay source tree: $PROJECT_DIR"
+          echo "Build source files:"
+          find "$PROJECT_DIR/source" -maxdepth 1 -type f -print | sort
+
+      - name: Build original VansOverlay PRX
+        run: |
+          cd "$VANSOVERLAY_DIR"
+          chmod +x build_linux.sh
+          ./build_linux.sh
+          test -s build/VansOverlay-Plugin-Base.sprx
+          file build/VansOverlay-Plugin-Base.sprx
+          ls -lh build/VansOverlay-Plugin-Base.sprx
+
+      - name: Upload standalone PRX artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: VansOverlay-Standalone-PRX
+          path: ${{ env.VANSOVERLAY_DIR }}/build/VansOverlay-Plugin-Base.sprx
+          if-no-files-found: error
+
+      - name: Publish standalone test release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="vansoverlay-test-${GITHUB_RUN_NUMBER}-${GITHUB_SHA:0:7}"
+          gh release create "$TAG" "$VANSOVERLAY_DIR/build/VansOverlay-Plugin-Base.sprx" \
+            --title "Standalone VansOverlay test ${GITHUB_RUN_NUMBER}" \
+            --notes "Built from the supplied VansOverlay archive only. No HAVIK source files are compiled. CI success does not establish in-game runtime success." \
+            --prerelease

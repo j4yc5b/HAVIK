@@ -1,35 +1,33 @@
-# HAVIK
+# VansOverlay standalone test branch
 
-HAVIK is the GTA V PS4 Dear ImGui menu. Its presentation backend is based on the
-console-tested VansOverlay-Plugin-Base source archive, while the visible menu
-and HAVIK controls remain separate.
+This branch is isolated for building the supplied **VansOverlay-Plugin-Base** project. It intentionally contains no HAVIK Makefile, source/, imgui/, tests/, or HAVIK PRX workflow.
 
-## Build
+## Source archive required
 
-GitHub Actions extracts the pinned archive in \`vendor/\`, replaces only the
-VansOverlay demo \`menu.cpp\` with the HAVIK menu adapter, and builds the PRX
-using the archive's original \`build_linux.sh\` script.
+Upload the exact archive from the conversation to:
 
-The build artifact is \`HAVIK.prx\`. A successful CI build is not a substitute
-for testing the resulting PRX in GTA V.
+`vendor/VansOverlay-Plugin-Base.7z`
 
-## Current controls
+The archive must contain the original `VansOverlay-Plugin-Base/` project, including `build_linux.sh`, `source/`, `third_party/imgui/`, and `third_party/opengnm/`.
 
-- **D-pad Down + Cross:** open HAVIK.
-- **D-pad:** navigate.
-- **Cross:** select.
-- **Circle tap:** Back (returns to Home).
-- **Circle hold (~0.5 s):** close HAVIK.
-- **Triangle:** Tab / move ImGui keyboard focus.
-- **L1 / R1:** previous / next category.
-- **Square:** reserved for the PS4 on-screen keyboard integration; not wired yet.
+Once uploaded, the path-filtered GitHub Actions workflow runs automatically. You can also manually run **Build Standalone VansOverlay PRX** from the Actions tab.
 
-## Renderer provenance
+## What the workflow builds
 
-The source archive is pinned by SHA-256 in the workflow. Its renderer, hooks,
-OpenGNM implementation, shader blobs, Dear ImGui version, and build script are
-used as supplied. The first port deliberately avoids changing the renderer
-because that exact source produced the menu the user confirmed visible and
-navigable on a PS4 Pro.
+- VansOverlay's `source/main.cpp`, `menu.cpp`, hooks, platform code, and OpenGNM backend.
+- VansOverlay's bundled Dear ImGui and OpenGNM sources.
+- The output `VansOverlay-Plugin-Base.sprx` using the archive's own `build_linux.sh`.
 
-See \`docs/VANSOVERLAY-PORT.md\` for the integration notes and known constraints.
+It does not compile or link HAVIK source. OpenOrbis and GoldHEN SDK are build dependencies only.
+
+## Controls from the archive README
+
+- L3 + R1: open/close
+- D-pad: navigate
+- Cross (X): select
+- Left/Right: adjust
+- Circle (O): close
+
+Log path: `/data/VansOverlayBase.log`.
+
+The archive also contains a prebuilt `build/VansOverlay-Plugin-Base.sprx`; the workflow deliberately rebuilds from source rather than merely copying that binary. A successful CI build is not proof of in-game PS4 runtime behavior.
