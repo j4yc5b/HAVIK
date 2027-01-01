@@ -9,9 +9,18 @@
 #include <math.h>
 
 extern "C" const unsigned char ov_font_noto[], ov_font_noto_end[];
-__asm__(".section .rodata\n.balign 16\n.global ov_font_noto\n.hidden ov_font_noto\nov_font_noto:\n"
-        ".incbin \"third_party/fonts/NotoSans-Regular.ttf\"\n"
-        ".global ov_font_noto_end\n.hidden ov_font_noto_end\nov_font_noto_end:\n");
+__asm__(".section .rodata
+.balign 16
+.global ov_font_noto
+.hidden ov_font_noto
+ov_font_noto:
+"
+        ".incbin \"third_party/fonts/NotoSans-Regular.ttf\"
+"
+        ".global ov_font_noto_end
+.hidden ov_font_noto_end
+ov_font_noto_end:
+");
 
 namespace {
 enum { PAGE_HOME, PAGE_SELF, PAGE_ONLINE, PAGE_VEHICLE, PAGE_WEAPON, PAGE_WORLD, PAGE_SETTINGS, PAGE_COUNT };
@@ -35,7 +44,9 @@ static bool g_open = false;
 static int g_page = PAGE_HOME;
 static int g_sel = 0;
 static int g_submenu = -1;
-static int g_subSel = 0;\nstatic int g_railSel = 0;\nstatic bool g_railFocus = false;
+static int g_subSel = 0;
+static int g_railSel = 0;
+static bool g_railFocus = false;
 static float g_fps = 0.0f;
 static uint32_t g_prevButtons = 0;
 static uint64_t g_circleDownAt = 0;
@@ -47,6 +58,9 @@ static uint64_t g_toastAt = 0;
 static volatile int g_toastLock = 0;
 static const char* kChoices[] = { "Default", "Compact", "Expanded" };
 
+static void SyncRailToPage() {
+    for(int i=0;i<13;i++) if(kRailPage[i]==g_page) { g_railSel=i; return; }
+}
 static void LockToast() { while (__sync_lock_test_and_set(&g_toastLock, 1)) {} }
 static void UnlockToast() { __sync_lock_release(&g_toastLock); }
 
@@ -117,7 +131,7 @@ static void DrawMenu(uint32_t w,uint32_t h) {
     const float railX=p.x+9.0f, railY=p.y+70.0f;
     for(int i=0;i<13;i++) {
         const float iy=railY+i*35.0f;
-        const bool active=(g_railFocus ? (i==g_railSel) : (kRailPage[i]==g_page));
+        const bool active=(i==g_railSel);
         dl->AddRectFilled(ImVec2(railX,iy),ImVec2(railX+31,iy+29),active?C(128,48,190,245):C(44,35,55,220),6.0f);
         if(active) dl->AddRect(ImVec2(railX,iy),ImVec2(railX+31,iy+29),g_railFocus?C(255,224,255):C(207,151,255),6.0f);
         const ImVec2 ts=ImGui::CalcTextSize(kRail[i]);
@@ -239,7 +253,7 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t) {
     if(!g_open) {
         const uint32_t combo=OV_BTN_R1|OV_BTN_R3;
         if((buttons&combo)==combo && (prev&combo)!=combo) {
-            g_open=true; g_sel=0; g_submenu=-1; g_subSel=0; g_railSel=0; g_railFocus=false; g_circleDownAt=0; g_circleTracking=false; g_circleLongFired=false;
+            g_open=true; g_sel=0; g_submenu=-1; g_subSel=0; SyncRailToPage(); g_railFocus=false; g_circleDownAt=0; g_circleTracking=false; g_circleLongFired=false;
             OvNotify("Menu opened");
             OvLog("[HAVIK] menu opened (R1 + R3)");
             return 0xFFFFFFFFu;
@@ -274,13 +288,12 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t) {
     if(pressed&OV_BTN_TRIANGLE) {
         g_railFocus=!g_railFocus;
         if(g_railFocus) {
-            g_railSel=0;
-            for(int i=0;i<13;i++) if(kRailPage[i]==g_page) { g_railSel=i; break; }
+            SyncRailToPage();
         }
         OvNotify(g_railFocus?"Sidebar navigation":"Content navigation");
     }
-    else if(pressed&OV_BTN_L1) { g_page=(g_page+PAGE_COUNT-1)%PAGE_COUNT; g_sel=0; g_railFocus=false; OvNotify(kPages[g_page]); }
-    else if(pressed&OV_BTN_R1) { g_page=(g_page+1)%PAGE_COUNT; g_sel=0; g_railFocus=false; OvNotify(kPages[g_page]); }
+    else if(pressed&OV_BTN_L1) { g_page=(g_page+PAGE_COUNT-1)%PAGE_COUNT; g_sel=0; SyncRailToPage(); g_railFocus=false; OvNotify(kPages[g_page]); }
+    else if(pressed&OV_BTN_R1) { g_page=(g_page+1)%PAGE_COUNT; g_sel=0; SyncRailToPage(); g_railFocus=false; OvNotify(kPages[g_page]); }
     else if(g_railFocus) {
         if(pressed&OV_BTN_DOWN) g_railSel=(g_railSel+1)%13;
         else if(pressed&OV_BTN_UP) g_railSel=(g_railSel+12)%13;
