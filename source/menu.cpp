@@ -56,6 +56,7 @@ static uint64_t g_toastAt = 0;
 static volatile int g_toastLock = 0;
 static const char* kChoices[] = { "Default", "Compact", "Expanded" };
 static ImU32 C(int r,int g,int b,int a=255);
+static void FitLabel(char* out,size_t capacity,const char* source,float maxWidth);
 static ImU32 Accent(int alpha=255);
 static const char* ThemeName();
 static const char* ItemHint(int page,int item);
