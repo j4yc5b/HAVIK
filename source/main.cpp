@@ -16,9 +16,15 @@ void* OvHookThread(void*);
 
 extern "C" {
 int32_t attr_module_hidden module_start(size_t, const void*) {
-    klog("[HAVIK] start\n");
+    klog("[HAVIK] module_start entered\n");
     OrbisPthread t;
-    if (scePthreadCreate(&t, NULL, OvHookThread, NULL, "havik_hook") == 0) scePthreadDetach(t);
+    const int rc = scePthreadCreate(&t, NULL, OvHookThread, NULL, "havik_hook");
+    if (rc != 0) {
+        klog("[HAVIK] ERROR: hook thread creation failed (%d)\n", rc);
+        return rc;
+    }
+    scePthreadDetach(t);
+    klog("[HAVIK] hook thread created\n");
     return 0;
 }
 int32_t attr_module_hidden module_stop(int64_t, const void*) {
