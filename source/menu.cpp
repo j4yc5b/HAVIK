@@ -308,7 +308,7 @@ static void DrawCard(ImDrawList* dl, ImVec2 p, ImVec2 sz, const char* title, int
         }
         const char* label=kLabels[page][idx];
         const float right=p.x+sz.x-13.0f;
-        const float reserve=(idx==7||idx==3||idx==9||(page==PAGE_SETTINGS&&(idx==1||idx==5))||idx==6||idx==11)?88.0f:42.0f;
+        const float reserve=(idx==3||idx==9)?112.0f:((page==PAGE_SETTINGS&&(idx==1||idx==5))?100.0f:((idx==7||idx==6||idx==11)?88.0f:42.0f));
         char compact[64];
         FitLabel(compact,sizeof(compact),label,right-reserve-(p.x+14.0f));
         const ImU32 textColor=selected?C(255,255,255):C(213,204,224);
@@ -345,10 +345,6 @@ static void DrawCard(ImDrawList* dl, ImVec2 p, ImVec2 sz, const char* title, int
             dl->AddCircleFilled(ImVec2(a.x+7.5f+(b.x-a.x-15.0f)*t,y+13.5f),5.0f,C(248,243,255));
         }
     }
-    dl->AddLine(ImVec2(p.x+8,p.y+sz.y-17),ImVec2(p.x+sz.x-8,p.y+sz.y-17),C(104,55,133,100),1.0f);
-    char countText[20];
-    snprintf(countText,sizeof(countText),"%02d ITEMS",count);
-    dl->AddText(ImVec2(p.x+10,p.y+sz.y-13),C(150,130,169),countText);
     dl->PopClipRect();
 }
 static void DrawMenu(uint32_t w,uint32_t h) {
