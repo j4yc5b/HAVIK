@@ -38,6 +38,7 @@ static bool g_open = false;
 static int g_page = PAGE_HOME;
 static int g_sel = 0;
 static int g_submenu = -1;
+static int g_submenuDraw = -1;
 static int g_subSel = 0;
 static int g_railSel = 0;
 static bool g_railFocus = false;
@@ -389,9 +390,10 @@ static const char* kVisualDescriptions[12] = {
 
 static void DrawSubmenu(ImDrawList* dl, const ImVec2& menuPos, float menuW, float menuY,
                         float menuH, float scale, float rowsY, float rowH, uint32_t screenW) {
-    if(g_submenu<0 || g_submenu>=12 || g_subAnim<=0.005f) return;
+    if(g_submenuDraw<0 || g_submenuDraw>=12 || g_subAnim<=0.005f) return;
+    const int drawPage=g_submenuDraw;
     const float panelW=226.0f*scale, panelH=250.0f*scale;
-    const bool openRight=(menuPos.x+menuW*0.5f)<((float)screenW*0.5f);
+    const bool openRight=(menuPos.x+menuW*0.5f)<=((float)screenW*0.5f);
     const float baseX=openRight?(menuPos.x+menuW+10.0f*scale):(menuPos.x-panelW-10.0f*scale);
     const float targetY=menuY+rowsY-menuY+(float)g_sel*rowH+rowH*0.5f-panelH*0.5f;
     float panelY=targetY;
@@ -409,7 +411,7 @@ static void DrawSubmenu(ImDrawList* dl, const ImVec2& menuPos, float menuW, floa
         ImVec2(px+panelW-1.0f*scale,py+35.0f*scale),C(28,17,40,alpha),5.0f*scale);
     dl->AddRectFilled(ImVec2(px+1.0f*scale,py+27.0f*scale),
         ImVec2(px+panelW-1.0f*scale,py+36.0f*scale),C(28,17,40,alpha));
-    const char* title=kVisualCategories[g_submenu];
+    const char* title=kVisualCategories[drawPage];
     const ImVec2 titleSize=ImGui::CalcTextSize(title);
     dl->AddText(ImVec2(px+(panelW-titleSize.x)*0.5f,py+11.0f*scale),
         C(246,237,255,alpha),title);
@@ -429,7 +431,7 @@ static void DrawSubmenu(ImDrawList* dl, const ImVec2& menuPos, float menuW, floa
             const float trackW=58.0f*scale, trackH=3.0f*scale;
             const float tx=px+panelW-trackW-12.0f*scale, ty=ry+20.0f*scale;
             dl->AddRectFilled(ImVec2(tx,ty),ImVec2(tx+trackW,ty+trackH),C(67,55,78,alpha),1.5f*scale);
-            const float value=g_subSliderAnim[g_submenu][i];
+            const float value=g_subSliderAnim[drawPage][i];
             dl->AddRectFilled(ImVec2(tx,ty),ImVec2(tx+trackW*value,ty+trackH),
                 C(190,111,244,alpha),1.5f*scale);
         } else {
@@ -437,7 +439,7 @@ static void DrawSubmenu(ImDrawList* dl, const ImVec2& menuPos, float menuW, floa
             const float bx=px+panelW-28.0f*scale, by=ry+6.0f*scale;
             dl->AddRect(ImVec2(bx,by),ImVec2(bx+box,by+box),C(174,151,190,alpha),2.0f*scale,0,1.0f*scale);
             const float inset=3.0f*scale;
-            const float fill=g_subToggleAnim[g_submenu][i];
+            const float fill=g_subToggleAnim[drawPage][i];
             if(fill>0.005f) {
                 dl->AddRectFilled(ImVec2(bx+inset,by+inset),ImVec2(bx+box-inset,by+box-inset),
                     C(174,105,231,(int)(255.0f*fill*g_subAnim)),1.0f*scale);
@@ -701,6 +703,7 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t,bool touchActive,uint16_t touchX
         if((buttons&combo)==combo && (prev&combo)!=combo) {
             g_open=true;
             g_submenu=-1;
+            g_submenuDraw=-1;
             g_subAnim=0.0f;
             g_sel=3;
             g_circleTracking=false;
@@ -811,6 +814,7 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t,bool touchActive,uint16_t touchX
         else if(nav&OV_BTN_UP) g_sel=(g_sel+11)%12;
         if(pressed&OV_BTN_CROSS) {
             g_submenu=g_sel;
+            g_submenuDraw=g_sel;
             g_subSel=0;
             g_subAnim=0.0f;
             OvNotify("%s opened",kVisualCategories[g_submenu]);
@@ -833,6 +837,7 @@ ImDrawData* Frame(uint32_t w,uint32_t h) {
     const float toggleStep=1.0f-expf(-io.DeltaTime*15.0f);
     const float subTarget=g_submenu>=0?1.0f:0.0f;
     g_subAnim+=(subTarget-g_subAnim)*(1.0f-expf(-io.DeltaTime*16.0f));
+    if(g_submenu<0 && g_subAnim<0.006f) g_submenuDraw=-1;
     g_toastDuration=g_selectors[PAGE_SETTINGS][5]==0?2.0f:g_selectors[PAGE_SETTINGS][5]==1?3.2f:5.0f;
     g_pageAnim+=(1.0f-g_pageAnim)*(g_values[PAGE_SETTINGS][10]?1.0f:(1.0f-expf(-io.DeltaTime*13.0f)));
     for(int p=0;p<PAGE_COUNT;p++) for(int i=0;i<12;i++) { const float goal=g_values[p][i]?1.0f:0.0f; g_toggleAnim[p][i]+=(goal-g_toggleAnim[p][i])*toggleStep; if(fabsf(goal-g_toggleAnim[p][i])<0.002f) g_toggleAnim[p][i]=goal; }
