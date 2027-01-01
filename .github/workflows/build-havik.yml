@@ -91,5 +91,5 @@ jobs:
           TAG="havik-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}-${GITHUB_SHA:0:7}"
           gh release create "$TAG" build/HAVIK.sprx \
             --title "HAVIK SPRX build ${GITHUB_RUN_NUMBER}" \
-            --notes "HAVIK UI update: purple two-column menu layout, animated open/close and custom in-game notifications. Retains the proven VansOverlay GNM renderer and hook/build path. Menu rows are interface-state placeholders until individual GTA feature handlers are added. Open with D-pad Down + X; L2/R2 changes the left sidebar category; L1/R1 changes the independent top category; D-pad navigates; X selects; Circle tap backs out; Circle hold closes. PS4 Pro runtime testing is required." \
+            --notes "HAVIK visual-only menu update: compact 384x512 Cherax-inspired category-list layout with HAVIK branding, purple gradient header, black body, purple selected row and footer description. The menu is intentionally non-functional beyond navigation: open with D-pad Down + X; D-pad Up/Down moves the highlight; X does not activate rows; Circle closes. Double-click the touchpad to enable menu dragging, then double-click again to lock its position. The existing VansOverlay renderer and hook/build path are unchanged. PS4 Pro runtime testing is required." \
             --prerelease
