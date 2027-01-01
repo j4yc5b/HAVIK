@@ -529,16 +529,8 @@ static void DrawSubmenu(ImDrawList* dl, const ImVec2& menuPos, float menuW, floa
                         float menuH, float scale, float rowsY, float rowH, uint32_t screenW) {
     if(g_submenuDraw<0 || g_submenuDraw>=12 || g_subAnim<=0.005f) return;
     const int drawPage=g_submenuDraw;
-    const float panelW=226.0f*scale, panelH=250.0f*scale;
-    const bool openRight=(menuPos.x+menuW*0.5f)<=((float)screenW*0.5f);
-    const float baseX=openRight?(menuPos.x+menuW+10.0f*scale):(menuPos.x-panelW-10.0f*scale);
-    const float targetY=menuY+rowsY-menuY+(float)g_sel*rowH+rowH*0.5f-panelH*0.5f;
-    float panelY=targetY;
-    if(panelY<5.0f) panelY=5.0f;
-    const float maxY=fmaxf(5.0f,(float)g_screenH-panelH-5.0f);
-    if(panelY>maxY) panelY=maxY;
-    const float slide=(1.0f-g_subAnim)*24.0f*scale*(openRight?-1.0f:1.0f);
-    const float px=baseX+slide, py=panelY;
+    const float panelW=menuW, panelH=menuH;
+    const float px=menuPos.x, py=menuY;
     const int alpha=(int)(248.0f*g_subAnim);
     const ImVec2 a(px,py), b(px+panelW,py+panelH);
     dl->AddRectFilled(ImVec2(px+2,py+3),ImVec2(px+panelW+2,py+panelH+3),C(0,0,0,(int)(110*g_subAnim)),6.0f*scale);
@@ -554,17 +546,17 @@ static void DrawSubmenu(ImDrawList* dl, const ImVec2& menuPos, float menuW, floa
         C(246,237,255,alpha),title);
     dl->AddLine(ImVec2(px+9.0f*scale,py+37.0f*scale),
         ImVec2(px+panelW-9.0f*scale,py+37.0f*scale),C(105,67,133,(int)(180*g_subAnim)),1.0f*scale);
-    const float rowTop=py+43.0f*scale, rowHSub=32.0f*scale;
+    const float rowTop=py+49.0f*scale, rowHSub=(panelH-88.0f*scale)/(float)kSubItemCount;
     for(int i=0;i<kSubItemCount;i++) {
         const float ry=rowTop+(float)i*rowHSub;
-        const ImVec2 ra(px+6.0f*scale,ry), rb(px+panelW-6.0f*scale,ry+27.0f*scale);
+        const ImVec2 ra(px+8.0f*scale,ry), rb(px+panelW-8.0f*scale,ry+rowHSub-5.0f*scale);
         if(i==g_subSel) {
             dl->AddRectFilled(ra,rb,C(88,43,126,(int)(210*g_subAnim)),3.5f*scale);
             dl->AddRect(ra,rb,C(184,126,226,(int)(150*g_subAnim)),3.5f*scale,0,0.8f*scale);
         }
         const char* rowLabel = (drawPage==6 && i==4) ? "Money amount" :
             (drawPage==11 && i==0) ? "Remember submenu selection" : kSubLabels[i];
-        dl->AddText(ImVec2(px+14.0f*scale,ry+7.0f*scale),
+        dl->AddText(ImVec2(px+16.0f*scale,ry+((rowHSub-16.0f*scale)*0.5f)),
             C(i==g_subSel?255:213,i==g_subSel?250:205,i==g_subSel?255:222,alpha),rowLabel);
         if(drawPage==11 && i==0) {
             const char* state=g_values[PAGE_SETTINGS][4]?"ON":"OFF";
@@ -572,18 +564,18 @@ static void DrawSubmenu(ImDrawList* dl, const ImVec2& menuPos, float menuW, floa
             dl->AddText(ImVec2(px+panelW-stateSize.x-14.0f*scale,ry+7.0f*scale),C(220,180,255,alpha),state);
         } else if(drawPage==6 && i==4) {
             const ImVec2 valueSize=ImGui::CalcTextSize(g_moneyAmount);
-            dl->AddText(ImVec2(px+panelW-valueSize.x-13.0f*scale,ry+7.0f*scale),
+            dl->AddText(ImVec2(px+panelW-valueSize.x-13.0f*scale,ry+((rowHSub-16.0f*scale)*0.5f)),
                 C(220,180,255,alpha),g_moneyAmount);
         } else if(i==3 || i==5) {
             const float trackW=58.0f*scale, trackH=3.0f*scale;
-            const float tx=px+panelW-trackW-12.0f*scale, ty=ry+20.0f*scale;
+            const float tx=px+panelW-trackW-12.0f*scale, ty=ry+rowHSub*0.5f;
             dl->AddRectFilled(ImVec2(tx,ty),ImVec2(tx+trackW,ty+trackH),C(67,55,78,alpha),1.5f*scale);
             const float value=g_subSliderAnim[drawPage][i];
             dl->AddRectFilled(ImVec2(tx,ty),ImVec2(tx+trackW*value,ty+trackH),
                 C(190,111,244,alpha),1.5f*scale);
         } else {
             const float box=15.0f*scale;
-            const float bx=px+panelW-28.0f*scale, by=ry+6.0f*scale;
+            const float bx=px+panelW-28.0f*scale, by=ry+(rowHSub-15.0f*scale)*0.5f;
             dl->AddRect(ImVec2(bx,by),ImVec2(bx+box,by+box),C(174,151,190,alpha),2.0f*scale,0,1.0f*scale);
             const float inset=3.0f*scale;
             const float fill=g_subToggleAnim[drawPage][i];
@@ -912,6 +904,8 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t,bool touchActive,uint16_t touchX
         return 0xFFFFFFFFu;
     }
     if(!g_open) return 0xFFFFFFFFu;
+    if((g_submenu>=0 && g_subAnim<0.96f) || (g_submenu<0 && g_subAnim>0.04f))
+        return 0xFFFFFFFFu;
 
     const uint64_t touchNow=sceKernelGetProcessTime();
     if(pressed&OV_BTN_TOUCHPAD) {
