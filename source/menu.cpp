@@ -1,10 +1,12 @@
-// VansOverlay-Plugin-Base - test menu. This is the only file you need to edit
-// to build your own menu: change the rows in DrawMenu(), wire your own state.
+// HAVIK menu presentation and input layer.
+// Renderer/GNM integration remains the known-good VansOverlay baseline.
 #include "ov.h"
 #include "ov_pad.h"
 #include "../third_party/imgui/imgui.h"
+#include <orbis/libkernel.h>
 #include <string.h>
 #include <stdio.h>
+#include <math.h>
 
 extern "C" const unsigned char ov_font_noto[], ov_font_noto_end[];
 __asm__(".section .rodata\n.balign 16\n.global ov_font_noto\n.hidden ov_font_noto\nov_font_noto:\n"
@@ -12,111 +14,246 @@ __asm__(".section .rodata\n.balign 16\n.global ov_font_noto\n.hidden ov_font_not
         ".global ov_font_noto_end\n.hidden ov_font_noto_end\nov_font_noto_end:\n");
 
 namespace {
-bool  g_open = false;
-float g_fps = 0.0f;
-int   g_sel = 0;                 // selected row
-uint32_t g_prevButtons = 0;
+enum { PAGE_HOME, PAGE_SELF, PAGE_ONLINE, PAGE_VEHICLE, PAGE_WEAPON, PAGE_WORLD, PAGE_SETTINGS, PAGE_COUNT };
+static const char* kPages[PAGE_COUNT] = { "GENERAL", "SELF", "ONLINE", "VEHICLE", "WEAPON", "WORLD", "SETTINGS" };
+static const char* kRail[13] = { "H", "P", "S", "O", "V", "W", "A", "F", "G", "C", "T", "E", "?" };
+static const char* kLabels[PAGE_COUNT][12] = {
+ { "Welcome panel", "Show player card", "Compact layout", "Show status hints", "Accent animation", "Notification sounds", "Reset layout", "UI scale", "Show FPS", "Show controller hints", "Reduce motion", "Save interface" },
+ { "Player information", "Show name", "Show rank", "Show session", "Movement section", "Appearance section", "Utility section", "Show coordinates", "Player card", "Highlight active page", "Compact labels", "Reset page" },
+ { "Session information", "Show session card", "Player list panel", "Sort players", "Join section", "Report section", "Network section", "Show player count", "Compact player rows", "Highlight friends", "Show session hints", "Refresh display" },
+ { "Vehicle information", "Show vehicle card", "Vehicle list panel", "Sort vehicles", "Handling section", "Appearance section", "Garage section", "Show vehicle name", "Compact vehicle rows", "Highlight current", "Show vehicle hints", "Refresh display" },
+ { "Weapon information", "Show weapon card", "Weapon list panel", "Sort weapons", "Loadout section", "Effects section", "Utility section", "Show weapon name", "Compact weapon rows", "Highlight current", "Show weapon hints", "Refresh display" },
+ { "World information", "Show world card", "Time section", "Weather section", "Environment section", "Map section", "World tools", "Show location", "Compact world rows", "Highlight current", "Show world hints", "Refresh display" },
+ { "Interface theme", "Purple accent", "Animated transitions", "Custom notifications", "Controller navigation", "Show sidebar", "Show top tabs", "Scale", "Show FPS counter", "Show status bar", "Reduce motion", "Restore defaults" }
+};
+static bool g_values[PAGE_COUNT][12] = {};
+static float g_sliders[PAGE_COUNT][12] = {};
+static int g_selectors[PAGE_COUNT][12] = {};
+static bool g_open = false;
+static int g_page = PAGE_HOME;
+static int g_sel = 0;
+static float g_fps = 0.0f;
+static uint32_t g_prevButtons = 0;
+static uint64_t g_circleDownAt = 0;
+static bool g_circleLongFired = false;
+static float g_openAnim = 0.0f;
+static char g_toast[160] = {};
+static uint64_t g_toastAt = 0;
+static volatile int g_toastLock = 0;
+static const char* kChoices[] = { "Default", "Compact", "Expanded" };
 
-// ---- test state: replace with your own ----
-bool  t_toggleA = false;
-bool  t_toggleB = true;
-float t_sliderF = 0.50f;
-int   t_sliderI = 50;
-int   t_selector = 0;
-int   t_clicks = 0;
-const char* kSelectorOpts[] = { "Option One", "Option Two", "Option Three" };
-enum { ROW_TOGGLE_A, ROW_TOGGLE_B, ROW_SLIDER_F, ROW_SLIDER_I, ROW_SELECTOR, ROW_BUTTON, ROW_TOAST, ROW_COUNT };
+static void LockToast() { while (__sync_lock_test_and_set(&g_toastLock, 1)) {} }
+static void UnlockToast() { __sync_lock_release(&g_toastLock); }
 
-void Activate(int row, int dir) {   // dir: -1 left, +1 right/cross
-    switch (row) {
-    case ROW_TOGGLE_A: t_toggleA = !t_toggleA; OvLog("[TEST] Toggle A = %d", (int)t_toggleA); break;
-    case ROW_TOGGLE_B: t_toggleB = !t_toggleB; OvLog("[TEST] Toggle B = %d", (int)t_toggleB); break;
-    case ROW_SLIDER_F: t_sliderF += 0.05f * dir; if (t_sliderF < 0) t_sliderF = 0; if (t_sliderF > 1) t_sliderF = 1; break;
-    case ROW_SLIDER_I: t_sliderI += 5 * dir; if (t_sliderI < 0) t_sliderI = 0; if (t_sliderI > 100) t_sliderI = 100; break;
-    case ROW_SELECTOR: t_selector = (t_selector + dir + 3) % 3; break;
-    case ROW_BUTTON: if (dir > 0) { ++t_clicks; OvLog("[TEST] button clicked (%d)", t_clicks); } break;
-    case ROW_TOAST: if (dir > 0) OvNotify("VansOverlay Base test toast"); break;
+static ImU32 C(int r,int g,int b,int a=255) { return IM_COL32(r,g,b,a); }
+static void DrawCard(ImDrawList* dl, ImVec2 p, ImVec2 sz, const char* title, int first, int count, int page) {
+    const ImU32 panel = C(21, 16, 34, 232);
+    dl->AddRectFilled(p, ImVec2(p.x+sz.x,p.y+sz.y), panel, 8.0f);
+    dl->AddRect(p, ImVec2(p.x+sz.x,p.y+sz.y), C(115,48,190,150), 8.0f, 0, 1.0f);
+    dl->AddRectFilled(p, ImVec2(p.x+sz.x,p.y+31), C(55,24,82,210), 8.0f);
+    dl->AddRectFilled(ImVec2(p.x,p.y+24), ImVec2(p.x+sz.x,p.y+31), C(55,24,82,210));
+    dl->AddText(ImVec2(p.x+11,p.y+8), C(220,194,255), title);
+    const float rowH = 34.0f;
+    for (int i=0;i<count;i++) {
+        const int idx=first+i;
+        const float y=p.y+37.0f+i*rowH;
+        const bool selected=(idx==g_sel);
+        if (selected) {
+            dl->AddRectFilled(ImVec2(p.x+5,y),ImVec2(p.x+sz.x-5,y+29),C(111,42,178,225),5.0f);
+            dl->AddRectFilled(ImVec2(p.x+5,y+4),ImVec2(p.x+8,y+25),C(211,160,255),2.0f);
+        }
+        dl->AddText(ImVec2(p.x+14,y+8), selected?C(255,255,255):C(210,204,220), kLabels[page][idx]);
+        const float vx=p.x+sz.x-78;
+        if (idx==7) {
+            char b[24]; snprintf(b,sizeof(b),"%d%%",(int)(g_sliders[page][idx]*100.0f));
+            dl->AddText(ImVec2(vx,y+8),C(211,171,255),b);
+            dl->AddRectFilled(ImVec2(vx,y+25),ImVec2(p.x+sz.x-13,y+28),C(75,57,91),2.0f);
+            dl->AddRectFilled(ImVec2(vx,y+25),ImVec2(vx+(p.x+sz.x-13-vx)*g_sliders[page][idx],y+28),C(181,90,255),2.0f);
+        } else if (idx==6 || idx==11) {
+            dl->AddText(ImVec2(vx,y+8),C(211,171,255),">");
+        } else if (idx==3 || idx==9) {
+            const char* val=kChoices[g_selectors[page][idx]%3];
+            const ImVec2 ts=ImGui::CalcTextSize(val);
+            dl->AddText(ImVec2(p.x+sz.x-13-ts.x,y+8),C(211,171,255),val);
+        } else {
+            const bool on=g_values[page][idx];
+            const ImVec2 a(p.x+sz.x-48,y+7), b(p.x+sz.x-15,y+23);
+            dl->AddRectFilled(a,b,on?C(151,67,220):C(65,60,74),8.0f);
+            const float cx=on?b.x-8.0f:a.x+8.0f;
+            dl->AddCircleFilled(ImVec2(cx,y+15),5.5f,C(248,242,255));
+        }
     }
 }
-
-void Row(int idx, const char* label, const char* value) {
-    ImDrawList* dl = ImGui::GetWindowDrawList();
-    const ImVec2 p = ImGui::GetCursorScreenPos();
-    const float w = ImGui::GetContentRegionAvail().x, h = 34.0f;
-    if (idx == g_sel) dl->AddRectFilled(p, ImVec2(p.x + w, p.y + h), IM_COL32(70, 120, 220, 255), 6.0f);
-    dl->AddText(ImVec2(p.x + 14, p.y + 6), IM_COL32(255, 255, 255, 255), label);
-    const ImVec2 vs = ImGui::CalcTextSize(value);
-    dl->AddText(ImVec2(p.x + w - vs.x - 14, p.y + 6), IM_COL32(255, 220, 120, 255), value);
-    ImGui::Dummy(ImVec2(w, h));
-}
-
-void DrawMenu(uint32_t w, uint32_t h) {
-    ImGui::SetNextWindowPos(ImVec2(w * 0.06f, h * 0.12f), ImGuiCond_Always);
-    ImGui::SetNextWindowSize(ImVec2(520, 0), ImGuiCond_Always);
-    ImGui::Begin("VansOverlay-Plugin-Base", nullptr,
-                 ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
-                 ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_AlwaysAutoResize);
-    ImGui::Text("VansOverlay-Plugin-Base");
-    ImGui::TextDisabled("L3+R1 close - D-Pad navigate - Cross select - Left/Right adjust");
-    ImGui::Separator();
-    char v[64];
-    Row(ROW_TOGGLE_A, "Test Toggle A", t_toggleA ? "ON" : "OFF");
-    Row(ROW_TOGGLE_B, "Test Toggle B", t_toggleB ? "ON" : "OFF");
-    snprintf(v, sizeof(v), "%.2f", t_sliderF); Row(ROW_SLIDER_F, "Test Slider (float)", v);
-    snprintf(v, sizeof(v), "%d", t_sliderI);   Row(ROW_SLIDER_I, "Test Slider (int)", v);
-    Row(ROW_SELECTOR, "Test Selector", kSelectorOpts[t_selector]);
-    snprintf(v, sizeof(v), "clicked %d", t_clicks); Row(ROW_BUTTON, "Test Button", v);
-    Row(ROW_TOAST, "Send Test Toast", ">");
-    ImGui::Separator();
-    ImGui::TextDisabled("FPS %.0f   GPU: %s", g_fps, OvGnm::Status() ? OvGnm::Status() : "ready");
+static void DrawMenu(uint32_t w,uint32_t h) {
+    const float scale=(w>=1600)?1.0f:0.90f;
+    const float mw=570.0f*scale, mh=548.0f*scale;
+    const float x=(float)w-mw-42.0f;
+    const float y=42.0f;
+    const float slide=(1.0f-g_openAnim)*22.0f;
+    ImGui::SetNextWindowPos(ImVec2(x+slide,y),ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(mw,mh),ImGuiCond_Always);
+    ImGui::PushStyleVar(ImGuiStyleVar_Alpha,g_openAnim);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,ImVec2(0,0));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding,11.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize,1.0f);
+    ImGui::PushStyleColor(ImGuiCol_WindowBg,ImVec4(0.035f,0.025f,0.055f,0.96f));
+    ImGui::Begin("##HAVIK_MENU",nullptr,ImGuiWindowFlags_NoTitleBar|ImGuiWindowFlags_NoResize|
+        ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoScrollbar|ImGuiWindowFlags_NoSavedSettings|
+        ImGuiWindowFlags_NoCollapse|ImGuiWindowFlags_NoScrollWithMouse);
+    ImDrawList* dl=ImGui::GetWindowDrawList();
+    ImVec2 p=ImGui::GetWindowPos();
+    // Header: black/plum glass with a restrained violet gradient.
+    dl->AddRectFilledMultiColor(p,ImVec2(p.x+mw,p.y+58.0f),C(31,15,47,248),C(31,15,47,248),C(76,27,111,248),C(76,27,111,248));
+    dl->AddText(ImVec2(p.x+mw*0.5f-31,p.y+11),C(255,255,255),"HAVIK");
+    dl->AddText(ImVec2(p.x+mw-75,p.y+17),C(186,157,211),"v1.1");
+    dl->AddLine(ImVec2(p.x+1,p.y+57),ImVec2(p.x+mw-1,p.y+57),C(160,70,224,190),1.0f);
+    // Left navigation rail.
+    const float railX=p.x+9.0f, railY=p.y+70.0f;
+    for(int i=0;i<13;i++) {
+        const float iy=railY+i*35.0f;
+        const bool active=(i==g_page);
+        dl->AddRectFilled(ImVec2(railX,iy),ImVec2(railX+31,iy+29),active?C(128,48,190,245):C(44,35,55,220),6.0f);
+        if(active) dl->AddRect(ImVec2(railX,iy),ImVec2(railX+31,iy+29),C(207,151,255),6.0f);
+        const ImVec2 ts=ImGui::CalcTextSize(kRail[i]);
+        dl->AddText(ImVec2(railX+15.5f-ts.x*0.5f,iy+6),active?C(255,255,255):C(188,177,202),kRail[i]);
+    }
+    dl->AddLine(ImVec2(p.x+49,p.y+68),ImVec2(p.x+49,p.y+mh-14),C(119,58,160,180),1.0f);
+    // Horizontal tabs.
+    const float tx=p.x+61.0f, ty=p.y+69.0f, tw=(mw-76.0f)/PAGE_COUNT;
+    for(int i=0;i<PAGE_COUNT;i++) {
+        const float bx=tx+i*tw;
+        const ImVec2 ts=ImGui::CalcTextSize(kPages[i]);
+        dl->AddText(ImVec2(bx+(tw-ts.x)*0.5f,ty+8),i==g_page?C(255,255,255):C(170,158,184),kPages[i]);
+        if(i==g_page) {
+            dl->AddRectFilled(ImVec2(bx+5,ty+27),ImVec2(bx+tw-5,ty+29),C(190,88,255),2.0f);
+        }
+    }
+    // Two-column, four-card layout, matching the reference's compact control density.
+    const float contentX=p.x+61.0f, contentY=p.y+108.0f;
+    const float gap=10.0f, colW=(mw-77.0f-gap)/2.0f, cardH=190.0f;
+    DrawCard(dl,ImVec2(contentX,contentY),ImVec2(colW,cardH),"GENERAL",0,4,g_page);
+    DrawCard(dl,ImVec2(contentX,contentY+cardH+9),ImVec2(colW,cardH),"PLAYER / SESSION",4,4,g_page);
+    DrawCard(dl,ImVec2(contentX+colW+gap,contentY),ImVec2(colW,cardH),"OPTIONS",8,2,g_page);
+    DrawCard(dl,ImVec2(contentX+colW+gap,contentY+cardH+9),ImVec2(colW,cardH),"TOOLS",10,2,g_page);
+    // Footer and status.
+    dl->AddLine(ImVec2(contentX,p.y+mh-31),ImVec2(p.x+mw-13,p.y+mh-31),C(104,58,132,160));
+    char status[80]; snprintf(status,sizeof(status),"HAVIK  |  %.0f FPS  |  L1/R1 CATEGORY  -  X SELECT",g_fps);
+    dl->AddText(ImVec2(contentX,p.y+mh-22),C(161,148,174),status);
     ImGui::End();
+    ImGui::PopStyleColor();
+    ImGui::PopStyleVar(4);
 }
-}  // namespace
-
+static void DrawToast(uint32_t w) {
+    LockToast();
+    char msg[160]; strncpy(msg,g_toast,sizeof(msg)-1); msg[sizeof(msg)-1]=0;
+    const uint64_t at=g_toastAt;
+    UnlockToast();
+    if(!msg[0] || !at) return;
+    const uint64_t now=sceKernelGetProcessTime();
+    const float age=(float)(now-at)/1000000.0f;
+    if(age>3.2f) return;
+    float a=1.0f;
+    if(age<0.18f) a=age/0.18f;
+    else if(age>2.65f) a=(3.2f-age)/0.55f;
+    if(a<0) a=0; if(a>1) a=1;
+    const float width=300.0f, height=66.0f;
+    const float x=(float)w-width-28.0f+(1.0f-a)*24.0f, y=28.0f;
+    ImDrawList* dl=ImGui::GetForegroundDrawList();
+    const int alpha=(int)(245*a);
+    dl->AddRectFilled(ImVec2(x,y),ImVec2(x+width,y+height),C(20,13,31,alpha),8.0f);
+    dl->AddRect(ImVec2(x,y),ImVec2(x+width,y+height),C(166,73,226,alpha),8.0f);
+    dl->AddRectFilled(ImVec2(x,y),ImVec2(x+4,y+height),C(194,96,255,alpha),3.0f);
+    dl->AddText(ImVec2(x+15,y+9),C(222,178,255,alpha),"HAVIK  /  NOTIFICATION");
+    dl->AddText(ImVec2(x+15,y+31),C(245,240,250,alpha),msg);
+    dl->AddRectFilled(ImVec2(x+9,y+height-5),ImVec2(x+width-9,y+height-3),C(72,52,88,alpha),1.0f);
+    dl->AddRectFilled(ImVec2(x+9,y+height-5),ImVec2(x+9+(width-18)*(1.0f-age/3.2f),y+height-3),C(183,90,247,alpha),1.0f);
+}
+static void Adjust(int dir) {
+    const int i=g_sel, p=g_page;
+    if(i==7) {
+        g_sliders[p][i]+=0.05f*(float)dir;
+        if(g_sliders[p][i]<0.0f)g_sliders[p][i]=0.0f;
+        if(g_sliders[p][i]>1.0f)g_sliders[p][i]=1.0f;
+    } else if(i==3 || i==9) {
+        g_selectors[p][i]=(g_selectors[p][i]+dir+3)%3;
+    } else if(i==6 || i==11) {
+        OvNotify("Action slot is ready for its feature handler");
+    } else {
+        g_values[p][i]=!g_values[p][i];
+        OvNotify("%s: %s",kLabels[p][i],g_values[p][i]?"ON":"OFF");
+    }
+}
+}
 namespace OvMenu {
 void Init() {
     ImGui::CreateContext();
-    ImGuiIO& io = ImGui::GetIO();
-    io.IniFilename = nullptr;
-    ImFontConfig cfg; cfg.FontDataOwnedByAtlas = false;
-    io.Fonts->AddFontFromMemoryTTF((void*)ov_font_noto, (int)(ov_font_noto_end - ov_font_noto), 24.0f, &cfg);
-    ImGuiStyle& s = ImGui::GetStyle();
-    s.WindowRounding = 10.0f; s.WindowPadding = ImVec2(16, 14);
-    s.Colors[ImGuiCol_WindowBg] = ImVec4(0.05f, 0.06f, 0.09f, 0.92f);
-    OvLog("[MENU] ImGui context ready");
+    ImGuiIO& io=ImGui::GetIO(); io.IniFilename=nullptr;
+    ImFontConfig cfg; cfg.FontDataOwnedByAtlas=false;
+    io.Fonts->AddFontFromMemoryTTF((void*)ov_font_noto,(int)(ov_font_noto_end-ov_font_noto),20.0f,&cfg);
+    ImGuiStyle& s=ImGui::GetStyle();
+    s.WindowRounding=11.0f; s.FrameRounding=5.0f; s.GrabRounding=5.0f;
+    s.WindowPadding=ImVec2(0,0); s.Colors[ImGuiCol_WindowBg]=ImVec4(0.035f,0.025f,0.055f,0.96f);
+    for(int p=0;p<PAGE_COUNT;p++) { g_sliders[p][7]=0.75f; g_values[p][1]=true; g_values[p][4]=true; }
+    OvLog("[HAVIK] UI context ready");
 }
-bool IsOpen() { return g_open; }
-void SetFps(float fps) { g_fps = fps; }
-uint32_t OnPad(uint32_t buttons, uint8_t, uint8_t) {
-    const uint32_t pressed = buttons & ~g_prevButtons;
-    g_prevButtons = buttons;
-    if ((buttons & OV_BTN_L3) && (pressed & OV_BTN_R1)) {
-        g_open = !g_open;
-        OvLog("[MENU] %s", g_open ? "opened" : "closed");
+bool IsOpen(){return g_open;}
+void SetFps(float fps){g_fps=fps;}
+void Notify(const char* msg) {
+    if(!msg) return;
+    LockToast();
+    strncpy(g_toast,msg,sizeof(g_toast)-1); g_toast[sizeof(g_toast)-1]=0;
+    g_toastAt=sceKernelGetProcessTime();
+    UnlockToast();
+}
+uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t) {
+    const uint32_t prev=g_prevButtons;
+    const uint32_t pressed=buttons&~prev;
+    g_prevButtons=buttons;
+    if(!g_open) {
+        const uint32_t combo=OV_BTN_R1|OV_BTN_R3;
+        if((buttons&combo)==combo && (prev&combo)!=combo) {
+            g_open=true; g_sel=0; g_circleDownAt=0; g_circleLongFired=false;
+            OvNotify("Menu opened");
+            OvLog("[HAVIK] menu opened (R1 + R3)");
+            return 0xFFFFFFFFu;
+        }
+        return 0;
+    }
+    if(buttons&OV_BTN_CIRCLE) {
+        if(!g_circleDownAt) { g_circleDownAt=sceKernelGetProcessTime(); g_circleLongFired=false; }
+        if(!g_circleLongFired && sceKernelGetProcessTime()-g_circleDownAt>=550000) {
+            g_open=false; g_circleLongFired=true; g_circleDownAt=0;
+            OvNotify("Menu closed");
+            OvLog("[HAVIK] menu closed (Circle hold)");
+        }
         return 0xFFFFFFFFu;
     }
-    if (!g_open) return 0;
-    if (pressed & OV_BTN_DOWN) g_sel = (g_sel + 1) % ROW_COUNT;
-    if (pressed & OV_BTN_UP)   g_sel = (g_sel + ROW_COUNT - 1) % ROW_COUNT;
-    if (pressed & OV_BTN_LEFT)  Activate(g_sel, -1);
-    if (pressed & (OV_BTN_RIGHT | OV_BTN_CROSS)) Activate(g_sel, +1);
-    if (pressed & OV_BTN_CIRCLE) g_open = false;
-    return 0xFFFFFFFFu;   // game sees no pad while menu is open
-}
-ImDrawData* Frame(uint32_t w, uint32_t h) {
-    if (!OvGnm::FontTexture()) return nullptr;
-    ImGuiIO& io = ImGui::GetIO();
-    io.DisplaySize = ImVec2((float)w, (float)h);
-    io.DeltaTime = 1.0f / 60.0f;
-    io.Fonts->SetTexID((ImTextureID)(intptr_t)OvGnm::FontTexture());
-    ImGui::NewFrame();
-    if (g_open) DrawMenu(w, h);
-    else {   // small hint so you know the overlay is alive
-        ImDrawList* dl = ImGui::GetBackgroundDrawList();
-        dl->AddRectFilled(ImVec2(24, 24), ImVec2(360, 64), IM_COL32(10, 12, 18, 190), 8.0f);
-        dl->AddText(ImVec2(40, 34), IM_COL32(255, 255, 255, 255), "VansOverlay Base - L3 + R1");
+    if(g_circleDownAt) {
+        if(!g_circleLongFired) { g_sel=0; OvNotify("Back"); }
+        g_circleDownAt=0; g_circleLongFired=false;
+        return 0xFFFFFFFFu;
     }
+    if(pressed&OV_BTN_L1) { g_page=(g_page+PAGE_COUNT-1)%PAGE_COUNT; g_sel=0; OvNotify(kPages[g_page]); }
+    else if(pressed&OV_BTN_R1) { g_page=(g_page+1)%PAGE_COUNT; g_sel=0; OvNotify(kPages[g_page]); }
+    else if(pressed&OV_BTN_DOWN) { g_sel=(g_sel+1)%12; }
+    else if(pressed&OV_BTN_UP) { g_sel=(g_sel+11)%12; }
+    else if(pressed&OV_BTN_LEFT) { Adjust(-1); }
+    else if(pressed&OV_BTN_RIGHT) { Adjust(+1); }
+    else if(pressed&OV_BTN_CROSS) { Adjust(+1); }
+    return 0xFFFFFFFFu;
+}
+ImDrawData* Frame(uint32_t w,uint32_t h) {
+    if(!OvGnm::FontTexture()) return nullptr;
+    ImGuiIO& io=ImGui::GetIO();
+    io.DisplaySize=ImVec2((float)w,(float)h); io.DeltaTime=1.0f/60.0f;
+    io.Fonts->SetTexID((ImTextureID)(intptr_t)OvGnm::FontTexture());
+    const float target=g_open?1.0f:0.0f;
+    const float speed=io.DeltaTime*9.0f;
+    g_openAnim+=(target-g_openAnim)*((speed>1.0f)?1.0f:speed);
+    ImGui::NewFrame();
+    if(g_openAnim>0.01f) DrawMenu(w,h);
+    DrawToast(w);
     ImGui::Render();
     return ImGui::GetDrawData();
 }
-}  // namespace OvMenu
+} // namespace OvMenu
