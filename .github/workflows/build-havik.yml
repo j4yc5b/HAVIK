@@ -11,7 +11,29 @@ permissions:
   contents: write
 
 jobs:
+  inspect-source:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Extract and inspect renderer UI/input source
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y p7zip-full
+          mkdir -p vendor/extracted
+          7z x vendor/HAVIK-Renderer-Source.7z -ovendor/extracted -y >/dev/null
+          BUILD_SCRIPT="$(find vendor/extracted -type f -name build_linux.sh -print -quit)"
+          PROJECT_DIR="$(dirname "$BUILD_SCRIPT")"
+          for file in source/main.cpp source/menu.cpp source/ov.h source/ov_pad.h source/ov_hooks.cpp source/ov_platform.cpp; do
+            if [ -f "$PROJECT_DIR/$file" ]; then
+              echo "::group::SOURCE $file"
+              sed -n '1,260p' "$PROJECT_DIR/$file"
+              echo "::endgroup::"
+            fi
+          done
+
   build-havik:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5

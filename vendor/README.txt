@@ -1,1 +1,0 @@
-This is the retained third-party renderer source archive used as HAVIK's initial rendering foundation. Upstream source and license notices inside the archive are preserved. HAVIK branding does not claim authorship of the underlying renderer.
