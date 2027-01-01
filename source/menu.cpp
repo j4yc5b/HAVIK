@@ -41,6 +41,14 @@ static int g_submenu = -1;
 static int g_subSel = 0;
 static int g_railSel = 0;
 static bool g_railFocus = false;
+static bool g_dragMode = false;
+static bool g_dragTouching = false;
+static bool g_touchClickPending = false;
+static uint64_t g_touchClickAt = 0;
+static uint16_t g_lastTouchX = 0, g_lastTouchY = 0;
+static float g_menuX = 0.0f, g_menuY = 0.0f;
+static bool g_menuPositioned = false;
+static uint32_t g_screenW = 1920, g_screenH = 1080;
 static int g_lastSel[PAGE_COUNT] = {};
 static uint32_t g_navHeldButton = 0;
 static uint64_t g_navNextAt = 0;
@@ -359,8 +367,15 @@ static void DrawMenu(uint32_t w,uint32_t h) {
     const float eased=g_openAnim*g_openAnim*(3.0f-2.0f*g_openAnim);
     const float actualW=mw*(0.975f+0.025f*eased);
     const float actualH=mh*(0.975f+0.025f*eased);
-    const float x=((float)w-actualW)*0.5f+(1.0f-eased)*18.0f;
-    const float y=((float)h-actualH)*0.5f;
+    const float centeredX=((float)w-actualW)*0.5f+(1.0f-eased)*18.0f;
+    const float centeredY=((float)h-actualH)*0.5f;
+    if(!g_menuPositioned) { g_menuX=centeredX; g_menuY=centeredY; }
+    const float maxX=fmaxf(8.0f,(float)w-actualW-8.0f);
+    const float maxY=fmaxf(8.0f,(float)h-actualH-8.0f);
+    if(g_menuX<8.0f) g_menuX=8.0f; if(g_menuX>maxX) g_menuX=maxX;
+    if(g_menuY<8.0f) g_menuY=8.0f; if(g_menuY>maxY) g_menuY=maxY;
+    const float x=g_menuPositioned?g_menuX:centeredX;
+    const float y=g_menuPositioned?g_menuY:centeredY;
     ImGui::SetNextWindowPos(ImVec2(x,y),ImGuiCond_Always);
     ImGui::SetNextWindowSize(ImVec2(actualW,actualH),ImGuiCond_Always);
     ImGui::PushStyleVar(ImGuiStyleVar_Alpha,eased);
@@ -386,6 +401,10 @@ static void DrawMenu(uint32_t w,uint32_t h) {
     dl->AddCircle(ImVec2(searchX,p.y+18),5.0f,C(220,207,232),1.4f);
     dl->AddLine(ImVec2(searchX+4,p.y+22),ImVec2(searchX+8,p.y+26),C(220,207,232),1.4f);
     dl->AddText(ImVec2(p.x+actualW-31,p.y+8),C(221,191,255),"*");
+    if(g_dragMode) {
+        dl->AddRectFilled(ImVec2(p.x+actualW-116,p.y+8),ImVec2(p.x+actualW-65,p.y+28),Accent(220),4.0f);
+        dl->AddText(ImVec2(p.x+actualW-108,p.y+12),C(255,255,255),"MOVE");
+    }
     dl->AddRectFilledMultiColor(ImVec2(p.x+1,p.y+40),ImVec2(p.x+railW,p.y+actualH-1),
         C(22,13,34,245),C(22,13,34,245),C(122,34,174,248),C(122,34,174,248));
     const float railX=p.x+8.0f, railY=p.y+48.0f;
@@ -625,7 +644,7 @@ void Notify(const char* msg) {
     }
     UnlockToast();
 }
-uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t) {
+uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t,bool touchActive,uint16_t touchX,uint16_t touchY) {
     const uint32_t prev=g_prevButtons;
     const uint32_t pressed=buttons&~prev;
     const uint32_t nav=NavigationRepeat(buttons,pressed);
@@ -659,6 +678,29 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t) {
         return 0xFFFFFFFFu;
     }
     if(!g_open) return 0xFFFFFFFFu;
+    const uint64_t touchNow=sceKernelGetProcessTime();
+    if(pressed&OV_BTN_TOUCHPAD) {
+        if(g_touchClickPending && touchNow-g_touchClickAt<=350000) {
+            g_dragMode=!g_dragMode; g_touchClickPending=false; g_dragTouching=false;
+            if(g_dragMode) {
+                if(!g_menuPositioned) { g_menuX=((float)g_screenW-620.0f)*0.5f; g_menuY=((float)g_screenH-540.0f)*0.5f; }
+                g_menuPositioned=true;
+                OvNotify("Touchpad drag enabled");
+            } else { OvNotify("Menu position locked"); }
+        } else { g_touchClickPending=true; g_touchClickAt=touchNow; }
+        return 0xFFFFFFFFu;
+    }
+    if(g_touchClickPending && touchNow-g_touchClickAt>350000) g_touchClickPending=false;
+    if(g_dragMode && touchActive) {
+        if(!g_dragTouching) { g_lastTouchX=touchX; g_lastTouchY=touchY; g_dragTouching=true; }
+        else {
+            const int dx=(int)touchX-(int)g_lastTouchX, dy=(int)touchY-(int)g_lastTouchY;
+            g_menuX+=(float)dx*(float)g_screenW/1920.0f;
+            g_menuY+=(float)dy*(float)g_screenH/942.0f;
+            g_menuPositioned=true;
+            g_lastTouchX=touchX; g_lastTouchY=touchY;
+        }
+    } else if(!touchActive) g_dragTouching=false;
     if(g_optionsTracking && !(buttons&OV_BTN_OPTIONS)) {
         if(!g_optionsLongFired) SaveConfig();
         g_optionsTracking=false; g_optionsDownAt=0; g_optionsLongFired=false;
@@ -740,8 +782,8 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t) {
         if(nav&OV_BTN_DOWN) g_railSel=(g_railSel+1)%13;
         else if(nav&OV_BTN_UP) g_railSel=(g_railSel+12)%13;
         else if(pressed&OV_BTN_CROSS) {
-            g_lastSel[g_page]=g_sel; g_page=kRailPage[g_railSel]; g_sel=g_lastSel[g_page]; g_submenu=-1; g_railFocus=false; g_pageAnim=0.0f;
-            OvNotify(kPages[g_page]);
+            g_submenu=-1; g_railFocus=false; g_pageAnim=0.0f;
+            OvNotify("Sidebar: %s",kRailNames[g_railSel]);
         }
     }
     else if(nav&(OV_BTN_UP|OV_BTN_DOWN|OV_BTN_LEFT|OV_BTN_RIGHT)) {
@@ -775,6 +817,7 @@ ImDrawData* Frame(uint32_t w,uint32_t h) {
     UnlockToast();
     if(!g_open && g_openAnim<=0.01f && !hasToast) return nullptr;
     ImGuiIO& io=ImGui::GetIO();
+    g_screenW=w; g_screenH=h;
     io.DisplaySize=ImVec2((float)w,(float)h); io.DeltaTime=1.0f/60.0f;
     io.Fonts->SetTexID((ImTextureID)(intptr_t)OvGnm::FontTexture());
     const float target=g_open?1.0f:0.0f;
