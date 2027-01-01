@@ -9,18 +9,9 @@
 #include <math.h>
 
 extern "C" const unsigned char ov_font_noto[], ov_font_noto_end[];
-__asm__(".section .rodata
-.balign 16
-.global ov_font_noto
-.hidden ov_font_noto
-ov_font_noto:
-"
-        ".incbin \"third_party/fonts/NotoSans-Regular.ttf\"
-"
-        ".global ov_font_noto_end
-.hidden ov_font_noto_end
-ov_font_noto_end:
-");
+__asm__(".section .rodata\n.balign 16\n.global ov_font_noto\n.hidden ov_font_noto\nov_font_noto:\n"
+        ".incbin \\"third_party/fonts/NotoSans-Regular.ttf\\"\n"
+        ".global ov_font_noto_end\n.hidden ov_font_noto_end\nov_font_noto_end:\n");
 
 namespace {
 enum { PAGE_HOME, PAGE_SELF, PAGE_ONLINE, PAGE_VEHICLE, PAGE_WEAPON, PAGE_WORLD, PAGE_SETTINGS, PAGE_COUNT };
