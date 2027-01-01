@@ -240,7 +240,27 @@ static uint32_t NavigationRepeat(uint32_t buttons, uint32_t pressed) {
 }
 
 static void SyncRailToPage() {
-    for(int i=0;i<13;i++) if(kRailPage[i]==g_page) { g_railSel=i; return; }
+    if(g_railSel<0||g_railSel>=13) g_railSel=0;
+}
+static void CycleRail(int dir) {
+    g_railSel=(g_railSel+dir+13)%13;
+    g_railFocus=true;
+    g_pageAnim=0.0f;
+    OvNotify("Sidebar: %s",kRailNames[g_railSel]);
+}
+static void FitLabel(char* out,size_t capacity,const char* source,float maxWidth) {
+    if(!capacity) return;
+    strncpy(out,source?source:"",capacity-1);
+    out[capacity-1]=0;
+    if(ImGui::CalcTextSize(out).x<=maxWidth) return;
+    size_t n=strlen(out);
+    while(n>3) {
+        out[n-1]=0;
+        n--;
+        if(n>=3) { out[n-1]='.'; out[n-2]='.'; out[n-3]='.'; }
+        if(ImGui::CalcTextSize(out).x<=maxWidth) return;
+    }
+    out[0]=0;
 }
 static void LockToast() { while (__sync_lock_test_and_set(&g_toastLock, 1)) {} }
 static void UnlockToast() { __sync_lock_release(&g_toastLock); }
@@ -261,6 +281,7 @@ static void DrawRailIcon(ImDrawList* dl,int icon,ImVec2 center,float size,ImU32 
 }
 static void DrawCard(ImDrawList* dl, ImVec2 p, ImVec2 sz, const char* title, int first, int count, int page) {
     const ImU32 panel=C(17,12,27,232);
+    dl->PushClipRect(p,ImVec2(p.x+sz.x,p.y+sz.y),true);
     dl->AddRectFilled(ImVec2(p.x+2,p.y+3),ImVec2(p.x+sz.x+2,p.y+sz.y+3),C(4,2,9,125),7.0f);
     dl->AddRectFilledMultiColor(p,ImVec2(p.x+sz.x,p.y+sz.y),C(20,14,31,238),C(20,14,31,238),C(45,13,75,242),C(45,13,75,242));
     dl->AddRect(p,ImVec2(p.x+sz.x,p.y+sz.y),C(112,48,164,175),7.0f,0,1.0f);
@@ -269,7 +290,7 @@ static void DrawCard(ImDrawList* dl, ImVec2 p, ImVec2 sz, const char* title, int
     const ImVec2 titleSize=ImGui::CalcTextSize(title);
     dl->AddText(ImVec2(p.x+(sz.x-titleSize.x)*0.5f,p.y+8),C(235,220,249),title);
     dl->AddLine(ImVec2(p.x+8,p.y+30),ImVec2(p.x+sz.x-8,p.y+30),C(121,60,165,145),1.0f);
-    const float rowH=31.0f;
+    const float rowH=34.0f;
     for(int i=0;i<count;i++) {
         const int idx=first+i;
         const float y=p.y+35.0f+i*rowH;
@@ -283,15 +304,13 @@ static void DrawCard(ImDrawList* dl, ImVec2 p, ImVec2 sz, const char* title, int
             dl->AddRectFilled(rowA,rowB,C(31,19,45,95),4.0f);
         }
         const char* label=kLabels[page][idx];
-        char compact[40];
-        strncpy(compact,label,sizeof(compact)-1);
-        compact[sizeof(compact)-1]=0;
-        const int maxChars=(sz.x<210.0f)?15:24;
-        if((int)strlen(compact)>maxChars) compact[maxChars-1]=0;
+        const float right=p.x+sz.x-13.0f;
+        const float reserve=(idx==7||idx==3||idx==9||(page==PAGE_SETTINGS&&(idx==1||idx==5))||idx==6||idx==11)?88.0f:42.0f;
+        char compact[64];
+        FitLabel(compact,sizeof(compact),label,right-reserve-(p.x+14.0f));
         const ImU32 textColor=selected?C(255,255,255):C(213,204,224);
         dl->AddText(ImVec2(p.x+14,y+7),textColor,compact);
         if(g_favorites[page][idx]) dl->AddText(ImVec2(p.x+sz.x-42,y+7),Accent(),"*");
-        const float right=p.x+sz.x-13.0f;
         if(idx==7) {
             char value[12];
             snprintf(value,sizeof(value),"%d%%",(int)(g_sliders[page][idx]*100.0f));
@@ -327,11 +346,16 @@ static void DrawCard(ImDrawList* dl, ImVec2 p, ImVec2 sz, const char* title, int
     char countText[20];
     snprintf(countText,sizeof(countText),"%02d ITEMS",count);
     dl->AddText(ImVec2(p.x+10,p.y+sz.y-13),C(150,130,169),countText);
+    dl->PopClipRect();
 }
 static void DrawMenu(uint32_t w,uint32_t h) {
     const float uiScale=0.85f+g_sliders[PAGE_SETTINGS][7]*0.30f;
-    const float scale=((w>=1600)?1.0f:0.84f)*uiScale;
-    const float mw=660.0f*scale, mh=480.0f*scale;
+    float scale=fminf((float)w/1600.0f,(float)h/900.0f);
+    if(scale>1.0f) scale=1.0f;
+    if(scale<0.72f) scale=0.72f;
+    scale*=uiScale;
+    ImGui::GetIO().FontGlobalScale=scale;
+    const float mw=620.0f*scale, mh=540.0f*scale;
     const float eased=g_openAnim*g_openAnim*(3.0f-2.0f*g_openAnim);
     const float actualW=mw*(0.975f+0.025f*eased);
     const float actualH=mh*(0.975f+0.025f*eased);
@@ -349,7 +373,7 @@ static void DrawMenu(uint32_t w,uint32_t h) {
         ImGuiWindowFlags_NoCollapse|ImGuiWindowFlags_NoScrollWithMouse);
     ImDrawList* dl=ImGui::GetWindowDrawList();
     const ImVec2 p=ImGui::GetWindowPos();
-    const float railW=47.0f;
+    const float railW=54.0f;
     dl->AddRectFilledMultiColor(p,ImVec2(p.x+actualW,p.y+actualH),
         C(8,7,13,250),C(8,7,13,250),C(72,18,119,250),C(72,18,119,250));
     dl->AddRect(p,ImVec2(p.x+actualW,p.y+actualH),C(154,65,205,230),7.0f,0,1.2f);
@@ -392,17 +416,28 @@ static void DrawMenu(uint32_t w,uint32_t h) {
         dl->AddText(ImVec2(bx+(tabW-ts.x)*0.5f,tabY+7),i==g_page?C(255,255,255):C(164,151,181),kTabLabels[i]);
     }
     const float subY=p.y+74.0f;
-    dl->AddText(ImVec2(contentX+3,subY+2),C(219,194,241),"OVERVIEW");
-    dl->AddText(ImVec2(contentX+92,subY+2),C(154,137,174),"OPTIONS");
-    dl->AddText(ImVec2(contentX+166,subY+2),C(154,137,174),"TOOLS");
-    if(g_viewMode==0 && g_submenu<0) dl->AddText(ImVec2(contentX+235,subY+2),C(172,150,194),ItemHint(g_page,g_sel));
-    dl->AddLine(ImVec2(contentX,subY+20),ImVec2(p.x+actualW-12,subY+20),C(108,61,137,170),1.0f);
-    const float contentY=p.y+101.0f;
-    const int columns=(g_page==PAGE_ONLINE||g_page==PAGE_WEAPON||g_page==PAGE_WORLD)?2:3;
+    dl->AddText(ImVec2(contentX+3,subY+1),C(153,132,177),"SECTION");
+    dl->AddText(ImVec2(contentX+67,subY+1),C(235,218,249),kRailNames[g_railSel]);
+    char sectionHint[128];
+    FitLabel(sectionHint,sizeof(sectionHint),g_viewMode?"L2/R2 SIDEBAR  |  L1/R1 TOP CATEGORY":ItemHint(g_page,g_sel),contentW-190.0f);
+    const ImVec2 hintSize=ImGui::CalcTextSize(sectionHint);
+    dl->AddText(ImVec2(contentX+contentW-hintSize.x-4.0f,subY+1),C(160,143,181),sectionHint);
+    if(!g_viewMode && g_submenu<0) {
+        char selectedLine[96];
+        snprintf(selectedLine,sizeof(selectedLine),"SELECTED  /  %s",kLabels[g_page][g_sel]);
+        char selectedFit[96];
+        FitLabel(selectedFit,sizeof(selectedFit),selectedLine,contentW-10.0f);
+        dl->AddText(ImVec2(contentX+3,subY+19),C(204,185,224),selectedFit);
+    } else if(g_viewMode) {
+        dl->AddText(ImVec2(contentX+3,subY+19),C(204,185,224),g_viewMode==1?"FAVORITES":g_viewMode==2?"RECENTLY USED":"SEARCH RESULTS");
+    }
+    dl->AddLine(ImVec2(contentX,subY+39),ImVec2(p.x+actualW-12,subY+39),C(108,61,137,170),1.0f);
+    const float contentY=p.y+124.0f;
+    const int columns=2;
     const int rows=12/columns;
     const float gap=7.0f;
     const float cardW=(contentW-gap*(columns-1)-7.0f)/(float)columns;
-    const float cardsAreaH=actualH-137.0f;
+    const float cardsAreaH=actualH-160.0f;
     const int cardsPerColumn=rows/2;
     const float cardGap=6.0f;
     const float cardH=(cardsAreaH-cardGap*(cardsPerColumn-1))/(float)cardsPerColumn;
@@ -438,9 +473,14 @@ static void DrawMenu(uint32_t w,uint32_t h) {
         const int fade=(int)((1.0f-g_pageAnim)*150.0f);
         dl->AddRectFilled(ImVec2(contentX,contentY),ImVec2(contentX+contentW,contentY+cardsAreaH),C(10,7,16,fade));
     }
-    const float scrollX=p.x+actualW-7.0f;
-    dl->AddRectFilled(ImVec2(scrollX,contentY+4),ImVec2(scrollX+2.5f,contentY+cardH-4),C(61,43,74,205),2.0f);
-    dl->AddRectFilled(ImVec2(scrollX,contentY+4),ImVec2(scrollX+2.5f,contentY+cardsAreaH*0.52f),C(202,112,255,235),2.0f);
+    if(g_viewMode && g_viewCount>0) {
+        const float scrollX=p.x+actualW-7.0f;
+        dl->AddRectFilled(ImVec2(scrollX,contentY+4),ImVec2(scrollX+2.5f,contentY+cardsAreaH-4),C(61,43,74,205),2.0f);
+        const float thumbH=fmaxf(24.0f,cardsAreaH*(cardsAreaH/(g_viewCount*31.0f)));
+        const float maxScroll=fmaxf(1.0f,(float)g_viewCount-cardsAreaH/31.0f);
+        const float thumbY=contentY+4+(cardsAreaH-8-thumbH)*(g_viewScroll/maxScroll);
+        dl->AddRectFilled(ImVec2(scrollX,thumbY),ImVec2(scrollX+2.5f,thumbY+thumbH),Accent(235),2.0f);
+    }
     const float footerY=p.y+actualH-28.0f;
     dl->AddRectFilled(ImVec2(p.x+1,footerY),ImVec2(p.x+actualW-1,p.y+actualH-1),C(10,7,16,238),5.0f);
     dl->AddLine(ImVec2(contentX,footerY),ImVec2(p.x+actualW-11,footerY),C(128,62,163,165),1.0f);
@@ -451,11 +491,10 @@ static void DrawMenu(uint32_t w,uint32_t h) {
     else if(g_viewMode) snprintf(hint,sizeof(hint),"UP/DOWN SELECT  |  X OPEN  |  R3 CHANGE VIEW  |  L3 FAVORITE");
     else snprintf(hint,sizeof(hint),"%s  |  L3 FAVORITE  |  R3 VIEWS  |  SQUARE SEARCH",
         g_railFocus?"SIDEBAR: UP/DOWN MOVE  |  X OPEN":"D-PAD MOVE  |  L1/R1 CATEGORY  |  X SELECT");
-    dl->AddText(ImVec2(contentX,footerY+9),C(168,151,185),hint);
-    if(!g_searchKeyboard && g_viewMode==0) {
-        char tip[96]; snprintf(tip,sizeof(tip),"SELECTED: %s",kLabels[g_page][g_sel]);
-        dl->AddText(ImVec2(contentX+3,subY+2),C(172,150,194),tip);
-    }
+    const float statusX=p.x+actualW-108.0f;
+    char footerFit[144];
+    FitLabel(footerFit,sizeof(footerFit),hint,statusX-contentX-12.0f);
+    dl->AddText(ImVec2(contentX,footerY+9),C(168,151,185),footerFit);
     ImGui::End();
     ImGui::PopStyleColor();
     ImGui::PopStyleVar(4);
@@ -517,7 +556,7 @@ static void ResetAll() {
     }
     memset(g_favorites,0,sizeof(g_favorites));
     memset(g_recentPage,0,sizeof(g_recentPage)); memset(g_recentItem,0,sizeof(g_recentItem)); g_recentCount=0;
-    g_page=PAGE_HOME; g_sel=0; g_viewMode=0; g_search[0]=0; SyncRailToPage();
+    g_page=PAGE_HOME; g_sel=0; g_viewMode=0; g_search[0]=0;
     OvNotify("HAVIK preferences reset");
 }
 static ImU32 Accent(int alpha) {
@@ -593,7 +632,7 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t) {
     if(!g_open) {
         const uint32_t combo=OV_BTN_DOWN|OV_BTN_CROSS;
         if((buttons&combo)==combo && (prev&combo)!=combo) {
-            g_open=true; g_sel=g_lastSel[g_page]; g_submenu=-1; g_subSel=0; SyncRailToPage(); g_railFocus=false; g_circleDownAt=0; g_circleTracking=false; g_circleLongFired=false;
+            g_open=true; g_sel=g_lastSel[g_page]; g_submenu=-1; g_subSel=0; g_railFocus=false; g_circleDownAt=0; g_circleTracking=false; g_circleLongFired=false;
             OvNotify("Menu opened");
             OvLog("[HAVIK] menu opened (D-PAD DOWN + X)");
             return 0xFFFFFFFFu;
@@ -646,6 +685,8 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t) {
         }
         return 0xFFFFFFFFu;
     }
+    if(pressed&OV_BTN_L2) { CycleRail(-1); return 0xFFFFFFFFu; }
+    if(pressed&OV_BTN_R2) { CycleRail(+1); return 0xFFFFFFFFu; }
     if(pressed&OV_BTN_SQUARE) { g_viewMode=3; g_search[0]=0; g_searchKeyboard=true; g_keyboardSel=0; g_sel=0; g_viewScroll=0.0f; return 0xFFFFFFFFu; }
     if(pressed&OV_BTN_L3) {
         const int p=g_viewMode?g_viewPage[g_sel]:g_page, i=g_viewMode?g_viewItem[g_sel]:g_sel;
@@ -687,8 +728,8 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t) {
         }
         OvNotify(g_railFocus?"Sidebar navigation":"Content navigation");
     }
-    else if(pressed&OV_BTN_L1) { g_lastSel[g_page]=g_sel; g_page=(g_page+PAGE_COUNT-1)%PAGE_COUNT; g_sel=g_lastSel[g_page]; SyncRailToPage(); g_railFocus=false; g_pageAnim=0.0f; OvNotify(kPages[g_page]); }
-    else if(pressed&OV_BTN_R1) { g_lastSel[g_page]=g_sel; g_page=(g_page+1)%PAGE_COUNT; g_sel=g_lastSel[g_page]; SyncRailToPage(); g_railFocus=false; g_pageAnim=0.0f; OvNotify(kPages[g_page]); }
+    else if(pressed&OV_BTN_L1) { g_lastSel[g_page]=g_sel; g_page=(g_page+PAGE_COUNT-1)%PAGE_COUNT; g_sel=g_lastSel[g_page]; g_railFocus=false; g_pageAnim=0.0f; OvNotify("Top: %s",kPages[g_page]); }
+    else if(pressed&OV_BTN_R1) { g_lastSel[g_page]=g_sel; g_page=(g_page+1)%PAGE_COUNT; g_sel=g_lastSel[g_page]; g_railFocus=false; g_pageAnim=0.0f; OvNotify("Top: %s",kPages[g_page]); }
     else if(g_railFocus) {
         if(nav&OV_BTN_DOWN) g_railSel=(g_railSel+1)%13;
         else if(nav&OV_BTN_UP) g_railSel=(g_railSel+12)%13;
@@ -698,18 +739,20 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t) {
         }
     }
     else if(nav&(OV_BTN_UP|OV_BTN_DOWN|OV_BTN_LEFT|OV_BTN_RIGHT)) {
-        const int columns=(g_page==PAGE_ONLINE||g_page==PAGE_WEAPON||g_page==PAGE_WORLD)?2:3;
-        const int rows=12/columns;
-        int column=g_sel/rows, row=g_sel%rows;
-        if(nav&OV_BTN_DOWN) row=(row+1)%rows;
-        else if(nav&OV_BTN_UP) row=(row+rows-1)%rows;
-        else if(nav&OV_BTN_LEFT) column=(column+columns-1)%columns;
-        else if(nav&OV_BTN_RIGHT) column=(column+1)%columns;
-        g_sel=column*rows+row;
+        const bool horizontal=(nav&(OV_BTN_LEFT|OV_BTN_RIGHT))!=0;
+        const bool adjustable=(g_sel==3||g_sel==7||g_sel==9||(g_page==PAGE_SETTINGS&&(g_sel==1||g_sel==5)));
+        if(horizontal&&adjustable) Adjust((nav&OV_BTN_LEFT)?-1:+1);
+        else {
+            const int columns=2;
+            const int rows=12/columns;
+            int column=g_sel/rows, row=g_sel%rows;
+            if(nav&OV_BTN_DOWN) row=(row+1)%rows;
+            else if(nav&OV_BTN_UP) row=(row+rows-1)%rows;
+            else if(nav&OV_BTN_LEFT) column=(column+columns-1)%columns;
+            else if(nav&OV_BTN_RIGHT) column=(column+1)%columns;
+            g_sel=column*rows+row;
+        }
     }
-    else if((buttons&(OV_BTN_L2|OV_BTN_R2))==(OV_BTN_L2|OV_BTN_R2) && (pressed&(OV_BTN_L2|OV_BTN_R2))) ResetSetting(g_page,g_sel);
-    else if(pressed&OV_BTN_L2) Adjust(-1);
-    else if(pressed&OV_BTN_R2) Adjust(+1);
     else if(pressed&OV_BTN_CROSS) {
         RecordRecent(g_page,g_sel);
         if(g_sel==11 && g_page==PAGE_SETTINGS) { SaveConfig(); }
