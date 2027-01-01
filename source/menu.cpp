@@ -322,7 +322,7 @@ static void OpenAmountKeyboard() {
     setting.userId = (uint32_t)userId;
     setting.type = 4; // ORBIS_TYPE_NUMBER
     setting.enterLabel = 0;
-    setting.maxTextLength = 10;
+    setting.maxTextLength = 15;
     setting.inputTextBuffer = g_imeText;
     setting.posx = 960.0f;
     setting.posy = 540.0f;
@@ -348,19 +348,28 @@ static bool PollAmountKeyboard() {
     HavikImeResult result = {};
     const int32_t resultRc = g_imeGetResult(&result);
     if (resultRc >= 0 && result.endstatus == 0) {
-        char parsed[24] = {};
+        char parsed[16] = {};
         size_t out = 0;
         bool valid = true;
+        uint64_t amount = 0;
         for (size_t i = 0; i < 16 && g_imeText[i]; ++i) {
             const uint16_t ch = g_imeText[i];
-            if (ch < '0' || ch > '9' || out >= 10) { valid = false; break; }
+            if (ch < '0' || ch > '9' || out >= 15) { valid = false; break; }
+            amount = amount * 10u + (uint64_t)(ch - '0');
             parsed[out++] = (char)ch;
         }
         if (valid && out > 0) {
-            parsed[out] = 0;
-            strncpy(g_moneyAmount, parsed, sizeof(g_moneyAmount)-1);
-            OvNotify("Amount entered: %s", g_moneyAmount);
-            OvLog("[HAVIK][IME] numeric input accepted (%u digits)", (unsigned)out);
+            const bool clamped = amount > 2147483647ULL;
+            if (clamped) amount = 2147483647ULL;
+            snprintf(g_moneyAmount, sizeof(g_moneyAmount), "%llu",
+                (unsigned long long)amount);
+            if (clamped) {
+                OvNotify("Amount capped at 2147483647");
+                OvLog("[HAVIK][IME] input exceeded signed 32-bit max; clamped to 2147483647");
+            } else {
+                OvNotify("Amount entered: %s", g_moneyAmount);
+                OvLog("[HAVIK][IME] numeric input accepted (%u digits)", (unsigned)out);
+            }
         } else {
             OvNotify("Amount cancelled or invalid");
             OvLog("[HAVIK][IME] numeric input rejected");
