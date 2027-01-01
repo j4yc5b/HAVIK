@@ -8,7 +8,9 @@
 #include "../third_party/imgui/imgui.h"
 
 // ScePadData / OrbisPadData: buttons first, then left stick x,y, right stick x,y, analog l2, r2.
-struct PadData { uint32_t buttons; uint8_t lx, ly, rx, ry; uint8_t l2, r2; uint8_t rest[0xA0]; };
+struct PadTouch { uint16_t x, y; uint8_t finger; uint8_t pad[3]; };
+struct PadTouchData { uint8_t fingers; uint8_t pad1[3]; uint32_t pad2; PadTouch touch[2]; };
+struct PadData { uint32_t buttons; uint8_t lx, ly, rx, ry; uint8_t l2, r2; uint8_t padding[2]; float orientation[4]; float acceleration[3]; float angularVelocity[3]; PadTouchData touch; uint8_t connected; uint8_t alignPad[3]; uint64_t timestamp; uint8_t ext[16]; uint8_t connectedCount; uint8_t reserved[2]; uint8_t deviceUniqueDataLen; uint8_t deviceUniqueData[12]; };
 
 namespace {
 
@@ -36,7 +38,7 @@ uint32_t OnSample(int handle, const PadData& s) {
     }
     if (handle != g_activePad) return OvMenu::IsOpen() ? 0xFFFFFFFFu : 0;
     static bool first = false; if (!first) { first = true; OvLog("[PAD] first controller read (handle %d)", handle); }
-    return OvMenu::OnPad(s.buttons, s.rx, s.ry);
+    return OvMenu::OnPad(s.buttons, s.rx, s.ry, s.touch.fingers > 0, s.touch.touch[0].x, s.touch.touch[0].y);
 }
 void Blank(PadData& d, uint32_t mask) {
     if (mask == 0xFFFFFFFFu) { d.buttons = 0; d.lx = d.ly = d.rx = d.ry = 128; d.l2 = d.r2 = 0; }
