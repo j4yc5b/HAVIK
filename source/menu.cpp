@@ -17,6 +17,8 @@ namespace {
 enum { PAGE_HOME, PAGE_SELF, PAGE_ONLINE, PAGE_VEHICLE, PAGE_WEAPON, PAGE_WORLD, PAGE_SETTINGS, PAGE_COUNT };
 static const char* kPages[PAGE_COUNT] = { "GENERAL", "SELF", "ONLINE", "VEHICLE", "WEAPON", "WORLD", "SETTINGS" };
 static const char* kRail[13] = { "H", "P", "S", "O", "V", "W", "A", "F", "G", "C", "T", "E", "?" };
+// Quick rail shortcuts map onto the seven implemented top-level pages.
+static const int kRailPage[13] = { 0, 1, 1, 2, 3, 4, 5, 5, 0, 3, 6, 6, 6 };
 static const char* kLabels[PAGE_COUNT][12] = {
  { "Welcome panel", "Show player card", "Compact layout", "Show status hints", "Accent animation", "Notification sounds", "Reset layout", "UI scale", "Show FPS", "Show controller hints", "Reduce motion", "Save interface" },
  { "Player information", "Show name", "Show rank", "Show session", "Movement section", "Appearance section", "Utility section", "Show coordinates", "Player card", "Highlight active page", "Compact labels", "Reset page" },
@@ -33,7 +35,7 @@ static bool g_open = false;
 static int g_page = PAGE_HOME;
 static int g_sel = 0;
 static int g_submenu = -1;
-static int g_subSel = 0;
+static int g_subSel = 0;\nstatic int g_railSel = 0;\nstatic bool g_railFocus = false;
 static float g_fps = 0.0f;
 static uint32_t g_prevButtons = 0;
 static uint64_t g_circleDownAt = 0;
@@ -115,9 +117,9 @@ static void DrawMenu(uint32_t w,uint32_t h) {
     const float railX=p.x+9.0f, railY=p.y+70.0f;
     for(int i=0;i<13;i++) {
         const float iy=railY+i*35.0f;
-        const bool active=(i==g_page);
+        const bool active=(g_railFocus ? (i==g_railSel) : (kRailPage[i]==g_page));
         dl->AddRectFilled(ImVec2(railX,iy),ImVec2(railX+31,iy+29),active?C(128,48,190,245):C(44,35,55,220),6.0f);
-        if(active) dl->AddRect(ImVec2(railX,iy),ImVec2(railX+31,iy+29),C(207,151,255),6.0f);
+        if(active) dl->AddRect(ImVec2(railX,iy),ImVec2(railX+31,iy+29),g_railFocus?C(255,224,255):C(207,151,255),6.0f);
         const ImVec2 ts=ImGui::CalcTextSize(kRail[i]);
         dl->AddText(ImVec2(railX+15.5f-ts.x*0.5f,iy+6),active?C(255,255,255):C(188,177,202),kRail[i]);
     }
@@ -162,7 +164,7 @@ static void DrawMenu(uint32_t w,uint32_t h) {
     // Footer and status.
     dl->AddLine(ImVec2(contentX,p.y+mh-31),ImVec2(p.x+mw-13,p.y+mh-31),C(104,58,132,160));
     char status[80]; snprintf(status,sizeof(status),"HAVIK  |  %.0f FPS  |  L1/R1 CATEGORY  -  X SELECT",g_fps);
-    dl->AddText(ImVec2(contentX,p.y+mh-22),C(161,148,174),g_submenu>=0?"HAVIK  |  SUBMENU  |  CIRCLE BACK":status);
+    dl->AddText(ImVec2(contentX,p.y+mh-22),C(161,148,174),g_submenu>=0?"HAVIK  |  SUBMENU  |  CIRCLE BACK":(g_railFocus?"RAIL FOCUS  |  UP/DOWN MOVE  X OPEN  |  TRIANGLE RETURN": "D-PAD MOVE  |  L2/R2 ADJUST  |  TRIANGLE SIDEBAR"));
     ImGui::End();
     ImGui::PopStyleColor();
     ImGui::PopStyleVar(4);
@@ -237,7 +239,7 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t) {
     if(!g_open) {
         const uint32_t combo=OV_BTN_R1|OV_BTN_R3;
         if((buttons&combo)==combo && (prev&combo)!=combo) {
-            g_open=true; g_sel=0; g_submenu=-1; g_subSel=0; g_circleDownAt=0; g_circleTracking=false; g_circleLongFired=false;
+            g_open=true; g_sel=0; g_submenu=-1; g_subSel=0; g_railSel=0; g_railFocus=false; g_circleDownAt=0; g_circleTracking=false; g_circleLongFired=false;
             OvNotify("Menu opened");
             OvLog("[HAVIK] menu opened (R1 + R3)");
             return 0xFFFFFFFFu;
@@ -265,17 +267,46 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t) {
     if(g_submenu>=0) {
         if(pressed&OV_BTN_DOWN) g_subSel=(g_subSel+1)%6;
         else if(pressed&OV_BTN_UP) g_subSel=(g_subSel+5)%6;
-        else if(pressed&(OV_BTN_CROSS|OV_BTN_LEFT|OV_BTN_RIGHT)) {
-            OvNotify("This menu option is not connected yet");
-        }
+        else if(pressed&OV_BTN_CROSS) OvNotify("This submenu entry is not connected yet");
         return 0xFFFFFFFFu;
     }
-    if(pressed&OV_BTN_L1) { g_page=(g_page+PAGE_COUNT-1)%PAGE_COUNT; g_sel=0; OvNotify(kPages[g_page]); }
-    else if(pressed&OV_BTN_R1) { g_page=(g_page+1)%PAGE_COUNT; g_sel=0; OvNotify(kPages[g_page]); }
-    else if(pressed&OV_BTN_DOWN) { g_sel=(g_sel+1)%12; }
-    else if(pressed&OV_BTN_UP) { g_sel=(g_sel+11)%12; }
-    else if(pressed&OV_BTN_LEFT) { Adjust(-1); }
-    else if(pressed&OV_BTN_RIGHT) { Adjust(+1); }
+    // Triangle changes focus between the 13-button rail and the content grid.
+    if(pressed&OV_BTN_TRIANGLE) {
+        g_railFocus=!g_railFocus;
+        if(g_railFocus) {
+            g_railSel=0;
+            for(int i=0;i<13;i++) if(kRailPage[i]==g_page) { g_railSel=i; break; }
+        }
+        OvNotify(g_railFocus?"Sidebar navigation":"Content navigation");
+    }
+    else if(pressed&OV_BTN_L1) { g_page=(g_page+PAGE_COUNT-1)%PAGE_COUNT; g_sel=0; g_railFocus=false; OvNotify(kPages[g_page]); }
+    else if(pressed&OV_BTN_R1) { g_page=(g_page+1)%PAGE_COUNT; g_sel=0; g_railFocus=false; OvNotify(kPages[g_page]); }
+    else if(g_railFocus) {
+        if(pressed&OV_BTN_DOWN) g_railSel=(g_railSel+1)%13;
+        else if(pressed&OV_BTN_UP) g_railSel=(g_railSel+12)%13;
+        else if(pressed&OV_BTN_CROSS) {
+            g_page=kRailPage[g_railSel]; g_sel=0; g_submenu=-1; g_railFocus=false;
+            OvNotify(kPages[g_page]);
+        }
+    }
+    else if(pressed&OV_BTN_DOWN) {
+        const int group=g_sel/3, row=g_sel%3;
+        g_sel=group*3+(row+1)%3;
+    }
+    else if(pressed&OV_BTN_UP) {
+        const int group=g_sel/3, row=g_sel%3;
+        g_sel=group*3+(row+2)%3;
+    }
+    else if(pressed&OV_BTN_LEFT) {
+        const int group=g_sel/3, row=g_sel%3;
+        g_sel=(group^2)*3+row;
+    }
+    else if(pressed&OV_BTN_RIGHT) {
+        const int group=g_sel/3, row=g_sel%3;
+        g_sel=(group^2)*3+row;
+    }
+    else if(pressed&OV_BTN_L2) Adjust(-1);
+    else if(pressed&OV_BTN_R2) Adjust(+1);
     else if(pressed&OV_BTN_CROSS) {
         if(g_sel==4 || g_sel==5 || g_sel==6 || g_sel==10 || g_sel==11) {
             g_submenu=g_sel; g_subSel=0; OvNotify("Opened submenu");
