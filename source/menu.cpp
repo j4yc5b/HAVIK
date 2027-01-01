@@ -54,6 +54,8 @@ static char g_toast[160] = {};
 static uint64_t g_toastAt = 0;
 static volatile int g_toastLock = 0;
 static const char* kChoices[] = { "Default", "Compact", "Expanded" };
+static ImU32 C(int r,int g,int b,int a);
+static void SyncRailToPage();
 static bool g_favorites[PAGE_COUNT][12] = {};
 static int g_recentPage[8] = {}, g_recentItem[8] = {}, g_recentCount = 0;
 static int g_viewMode = 0; // 0 normal, 1 favorites, 2 recent, 3 search
@@ -106,6 +108,7 @@ static void LoadConfig() {
     memcpy(g_selectors, cfg.selectors, sizeof(g_selectors));
     memcpy(g_favorites, cfg.favorites, sizeof(g_favorites));
     memcpy(g_lastSel, cfg.lastSel, sizeof(g_lastSel));
+    for(int p=0;p<PAGE_COUNT;p++) { if(g_lastSel[p]<0||g_lastSel[p]>=12) g_lastSel[p]=0; for(int i=0;i<12;i++) { if(g_sliders[p][i]<0.0f) g_sliders[p][i]=0.0f; if(g_sliders[p][i]>1.0f) g_sliders[p][i]=1.0f; if(g_selectors[p][i]<0||g_selectors[p][i]>=3) g_selectors[p][i]=0; } }
     if (cfg.page >= 0 && cfg.page < PAGE_COUNT) g_page = cfg.page;
     g_sel = g_lastSel[g_page];
     SyncRailToPage();
@@ -222,7 +225,7 @@ static void SyncRailToPage() {
 static void LockToast() { while (__sync_lock_test_and_set(&g_toastLock, 1)) {} }
 static void UnlockToast() { __sync_lock_release(&g_toastLock); }
 
-static ImU32 C(int r,int g,int b,int a=255) { return IM_COL32(r,g,b,a); }
+static ImU32 C(int r,int g,int b,int a) { return IM_COL32(r,g,b,a); }
 static void DrawRailIcon(ImDrawList* dl,int icon,ImVec2 center,float size,ImU32 color) {
     if(icon<0 || icon>=13) return;
     const float cell=size/16.0f, left=center.x-size*0.5f, top=center.y-size*0.5f;
@@ -431,7 +434,6 @@ static void DrawToast(uint32_t w) {
         LockToast();
         if(g_toastHead!=g_toastTail) {
             strncpy(g_toast,g_toastQueue[g_toastHead],sizeof(g_toast)-1);
-            g_toast[g_toastTail==g_toastHead?0:sizeof(g_toast)-1]=g_toast[g_toastTail==g_toastHead?0:sizeof(g_toast)-1];
             g_toastHead=(g_toastHead+1)%5;
             g_toastAt=now;
         } else { g_toast[0]=0; g_toastAt=0; }
@@ -489,7 +491,7 @@ void SetFps(float fps){g_fps=fps;}
 void Notify(const char* msg) {
     if(!msg) return;
     LockToast();
-    if(!g_toast[0] || !g_toastAt) {
+    if(!g_toast[0]) {
         strncpy(g_toast,msg,sizeof(g_toast)-1); g_toast[sizeof(g_toast)-1]=0; g_toastAt=0;
     } else {
         const int next=(g_toastTail+1)%5;
@@ -512,6 +514,7 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t) {
         }
         return 0;
     }
+    if(g_searchKeyboard && (buttons&OV_BTN_CIRCLE)) { g_searchKeyboard=false; return 0xFFFFFFFFu; }
     if(buttons&OV_BTN_CIRCLE) {
         if(!g_circleTracking) { g_circleTracking=true; g_circleDownAt=sceKernelGetProcessTime(); g_circleLongFired=false; }
         if(!g_circleLongFired && sceKernelGetProcessTime()-g_circleDownAt>=550000) {
@@ -629,9 +632,9 @@ ImDrawData* Frame(uint32_t w,uint32_t h) {
     const float target=g_open?1.0f:0.0f;
     const float speed=io.DeltaTime*9.0f;
     const float toggleStep=1.0f-expf(-io.DeltaTime*15.0f);
-    g_pageAnim+=(1.0f-g_pageAnim)*(1.0f-expf(-io.DeltaTime*13.0f));
+    g_pageAnim+=(1.0f-g_pageAnim)*(g_values[PAGE_SETTINGS][10]?1.0f:(1.0f-expf(-io.DeltaTime*13.0f)));
     for(int p=0;p<PAGE_COUNT;p++) for(int i=0;i<12;i++) { const float goal=g_values[p][i]?1.0f:0.0f; g_toggleAnim[p][i]+=(goal-g_toggleAnim[p][i])*toggleStep; if(fabsf(goal-g_toggleAnim[p][i])<0.002f) g_toggleAnim[p][i]=goal; }
-    g_openAnim+=(target-g_openAnim)*((speed>1.0f)?1.0f:speed);
+    g_openAnim+=(target-g_openAnim)*(g_values[PAGE_SETTINGS][10]?1.0f:((speed>1.0f)?1.0f:speed));
     ImGui::NewFrame();
     if(g_openAnim>0.01f) DrawMenu(w,h);
     DrawToast(w);
