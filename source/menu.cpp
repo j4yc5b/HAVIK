@@ -16,6 +16,7 @@ __asm__(".section .rodata\n.balign 16\n.global ov_font_noto\n.hidden ov_font_not
 namespace {
 enum { PAGE_HOME, PAGE_SELF, PAGE_ONLINE, PAGE_VEHICLE, PAGE_WEAPON, PAGE_WORLD, PAGE_SETTINGS, PAGE_COUNT };
 static const char* kPages[PAGE_COUNT] = { "GENERAL", "SELF", "ONLINE", "VEHICLE", "WEAPON", "WORLD", "SETTINGS" };
+static const char* kTabLabels[PAGE_COUNT] = { "GEN", "SELF", "ONLINE", "VEH", "WEAP", "WORLD", "UI" };
 static const char* kRail[13] = { "H", "P", "S", "O", "V", "W", "A", "F", "G", "C", "T", "E", "?" };
 // Quick rail shortcuts map onto the seven implemented top-level pages.
 static const int kRailPage[13] = { 0, 1, 1, 2, 3, 4, 5, 5, 0, 3, 6, 6, 6 };
@@ -54,10 +55,12 @@ static volatile int g_toastLock = 0;
 static const char* kChoices[] = { "Default", "Compact", "Expanded" };
 static uint32_t NavigationRepeat(uint32_t buttons, uint32_t pressed) {
     const uint32_t mask=OV_BTN_UP|OV_BTN_DOWN|OV_BTN_LEFT|OV_BTN_RIGHT;
-    const uint32_t held=buttons&mask;
+    const uint32_t raw=buttons&mask;
+    const uint32_t held=(raw&OV_BTN_UP)?OV_BTN_UP:(raw&OV_BTN_DOWN)?OV_BTN_DOWN:(raw&OV_BTN_LEFT)?OV_BTN_LEFT:(raw&OV_BTN_RIGHT)?OV_BTN_RIGHT:0;
+    const uint32_t edge=(pressed&OV_BTN_UP)?OV_BTN_UP:(pressed&OV_BTN_DOWN)?OV_BTN_DOWN:(pressed&OV_BTN_LEFT)?OV_BTN_LEFT:(pressed&OV_BTN_RIGHT)?OV_BTN_RIGHT:0;
     const uint64_t now=sceKernelGetProcessTime();
     if(!held) { g_navHeldButton=0; g_navNextAt=0; return 0; }
-    if(pressed&mask) { g_navHeldButton=held; g_navNextAt=now+300000; return pressed&mask; }
+    if(edge) { g_navHeldButton=held; g_navNextAt=now+300000; return edge; }
     if(held!=g_navHeldButton) { g_navHeldButton=held; g_navNextAt=now+300000; return 0; }
     if(now>=g_navNextAt) { g_navNextAt=now+110000; return held; }
     return 0;
@@ -72,8 +75,10 @@ static void UnlockToast() { __sync_lock_release(&g_toastLock); }
 static ImU32 C(int r,int g,int b,int a=255) { return IM_COL32(r,g,b,a); }
 static void DrawCard(ImDrawList* dl, ImVec2 p, ImVec2 sz, const char* title, int first, int count, int page) {
     const ImU32 panel = C(21, 16, 34, 232);
+    dl->AddRectFilled(ImVec2(p.x+2,p.y+3),ImVec2(p.x+sz.x+2,p.y+sz.y+3),C(5,3,10,125),8.0f);
     dl->AddRectFilled(p, ImVec2(p.x+sz.x,p.y+sz.y), panel, 8.0f);
     dl->AddRect(p, ImVec2(p.x+sz.x,p.y+sz.y), C(115,48,190,150), 8.0f, 0, 1.0f);
+    dl->AddRectFilled(ImVec2(p.x,p.y),ImVec2(p.x+3,p.y+sz.y),C(139,65,202,210),3.0f);
     dl->AddRectFilled(p, ImVec2(p.x+sz.x,p.y+31), C(55,24,82,210), 8.0f);
     dl->AddRectFilled(ImVec2(p.x,p.y+24), ImVec2(p.x+sz.x,p.y+31), C(55,24,82,210));
     dl->AddText(ImVec2(p.x+11,p.y+8), C(220,194,255), title);
@@ -84,6 +89,7 @@ static void DrawCard(ImDrawList* dl, ImVec2 p, ImVec2 sz, const char* title, int
         const bool selected=(idx==g_sel);
         if (selected) {
             dl->AddRectFilled(ImVec2(p.x+5,y),ImVec2(p.x+sz.x-5,y+29),C(111,42,178,225),5.0f);
+            dl->AddRect(ImVec2(p.x+5,y),ImVec2(p.x+sz.x-5,y+29),C(196,130,246,170),5.0f);
             dl->AddRectFilled(ImVec2(p.x+5,y+4),ImVec2(p.x+8,y+25),C(211,160,255),2.0f);
         }
         dl->AddText(ImVec2(p.x+14,y+8), selected?C(255,255,255):C(210,204,220), kLabels[page][idx]);
@@ -111,9 +117,9 @@ static void DrawCard(ImDrawList* dl, ImVec2 p, ImVec2 sz, const char* title, int
 }
 static void DrawMenu(uint32_t w,uint32_t h) {
     const float scale=(w>=1600)?1.0f:0.90f;
-    const float mw=570.0f*scale, mh=548.0f*scale;
-    const float x=(float)w-mw-42.0f;
-    const float y=42.0f;
+    const float mw=595.0f*scale, mh=550.0f*scale;
+    const float x=((float)w-mw)*0.5f;
+    const float y=((float)h-mh)*0.5f;
     const float eased=g_openAnim*g_openAnim*(3.0f-2.0f*g_openAnim);
     const float slide=(1.0f-eased)*26.0f;
     ImGui::SetNextWindowPos(ImVec2(x+slide,y),ImGuiCond_Always);
@@ -130,8 +136,12 @@ static void DrawMenu(uint32_t w,uint32_t h) {
     ImVec2 p=ImGui::GetWindowPos();
     // Header: black/plum glass with a restrained violet gradient.
     dl->AddRectFilledMultiColor(p,ImVec2(p.x+mw,p.y+58.0f),C(31,15,47,248),C(31,15,47,248),C(76,27,111,248),C(76,27,111,248));
-    dl->AddText(ImVec2(p.x+mw*0.5f-31,p.y+11),C(255,255,255),"HAVIK");
-    dl->AddText(ImVec2(p.x+mw-75,p.y+17),C(186,157,211),"v1.1");
+    dl->AddText(ImVec2(p.x+mw*0.5f-34,p.y+10),C(255,255,255),"HAVIK");
+    dl->AddText(ImVec2(p.x+mw-79,p.y+17),C(186,157,211),"v1.1");
+    dl->AddText(ImVec2(p.x+15,p.y+19),C(172,145,198),"CLICK GUI");
+    dl->AddRectFilled(ImVec2(p.x+mw-151,p.y+16),ImVec2(p.x+mw-91,p.y+36),C(35,69,51,220),5.0f);
+    dl->AddCircleFilled(ImVec2(p.x+mw-140,p.y+26),3.0f,C(104,224,145));
+    dl->AddText(ImVec2(p.x+mw-132,p.y+20),C(174,232,190),"ACTIVE");
     dl->AddLine(ImVec2(p.x+1,p.y+57),ImVec2(p.x+mw-1,p.y+57),C(160,70,224,190),1.0f);
     // Left navigation rail.
     const float railX=p.x+9.0f, railY=p.y+70.0f;
@@ -145,18 +155,17 @@ static void DrawMenu(uint32_t w,uint32_t h) {
     }
     dl->AddLine(ImVec2(p.x+49,p.y+68),ImVec2(p.x+49,p.y+mh-14),C(119,58,160,180),1.0f);
     // Horizontal tabs.
-    const float tx=p.x+61.0f, ty=p.y+69.0f, tw=(mw-76.0f)/PAGE_COUNT;
+    const float tx=p.x+61.0f, ty=p.y+68.0f, tw=(mw-76.0f)/PAGE_COUNT;
     for(int i=0;i<PAGE_COUNT;i++) {
         const float bx=tx+i*tw;
-        const ImVec2 ts=ImGui::CalcTextSize(kPages[i]);
-        dl->AddText(ImVec2(bx+(tw-ts.x)*0.5f,ty+8),i==g_page?C(255,255,255):C(170,158,184),kPages[i]);
-        if(i==g_page) {
-            dl->AddRectFilled(ImVec2(bx+5,ty+27),ImVec2(bx+tw-5,ty+29),C(190,88,255),2.0f);
-        }
+        const ImVec2 ts=ImGui::CalcTextSize(kTabLabels[i]);
+        if(i==g_page) dl->AddRectFilled(ImVec2(bx+3,ty+3),ImVec2(bx+tw-3,ty+29),C(69,35,96,210),5.0f);
+        dl->AddText(ImVec2(bx+(tw-ts.x)*0.5f,ty+9),i==g_page?C(255,255,255):C(170,158,184),kTabLabels[i]);
+        if(i==g_page) dl->AddRectFilled(ImVec2(bx+8,ty+31),ImVec2(bx+tw-8,ty+33),C(190,88,255),2.0f);
     }
     // Main view uses four balanced cards; submenu view replaces the grid instead of stacking another input layer.
     const float contentX=p.x+61.0f, contentY=p.y+108.0f;
-    const float gap=10.0f, colW=(mw-77.0f-gap)/2.0f, cardH=190.0f;
+    const float gap=11.0f, colW=(mw-77.0f-gap)/2.0f, cardH=190.0f;
     if(g_submenu<0) {
         DrawCard(dl,ImVec2(contentX,contentY),ImVec2(colW,cardH),"GENERAL",0,3,g_page);
         DrawCard(dl,ImVec2(contentX,contentY+cardH+9),ImVec2(colW,cardH),"PLAYER / SESSION",3,3,g_page);
@@ -183,8 +192,9 @@ static void DrawMenu(uint32_t w,uint32_t h) {
     }
     // Footer and status.
     dl->AddLine(ImVec2(contentX,p.y+mh-31),ImVec2(p.x+mw-13,p.y+mh-31),C(104,58,132,160));
-    char status[80]; snprintf(status,sizeof(status),"HAVIK  |  %.0f FPS  |  L1/R1 CATEGORY  -  X SELECT",g_fps);
-    const char* hint=g_submenu>=0?"UP/DOWN MOVE  |  X SELECT  |  CIRCLE BACK":(g_railFocus?"SIDEBAR  |  UP/DOWN MOVE  |  X OPEN  |  TRIANGLE BACK":"UP/DOWN MOVE  |  LEFT/RIGHT PAGE  |  L2/R2 ADJUST");
+    char status[80]; snprintf(status,sizeof(status),"%.0f FPS",g_fps);
+    dl->AddText(ImVec2(p.x+mw-66,p.y+mh-22),C(161,148,174),status);
+    const char* hint=g_submenu>=0?"UP/DOWN MOVE  |  X SELECT  |  CIRCLE BACK":(g_railFocus?"SIDEBAR  |  UP/DOWN MOVE  |  X OPEN  |  TRIANGLE BACK":"UP/DOWN MOVE  |  L1/R1 CATEGORY  |  SQUARE FAVORITE");
     dl->AddText(ImVec2(contentX,p.y+mh-22),C(161,148,174),hint);
     ImGui::End();
     ImGui::PopStyleColor();
