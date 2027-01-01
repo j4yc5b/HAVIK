@@ -28,7 +28,7 @@ static const char* kLabels[PAGE_COUNT][12] = {
  { "Vehicle information", "Show vehicle card", "Vehicle list panel", "Sort vehicles", "Handling section", "Appearance section", "Garage section", "Show vehicle name", "Compact vehicle rows", "Highlight current", "Show vehicle hints", "Refresh display" },
  { "Weapon information", "Show weapon card", "Weapon list panel", "Sort weapons", "Loadout section", "Effects section", "Utility section", "Show weapon name", "Compact weapon rows", "Highlight current", "Show weapon hints", "Refresh display" },
  { "World information", "Show world card", "Time section", "Weather section", "Environment section", "Map section", "World tools", "Show location", "Compact world rows", "Highlight current", "Show world hints", "Refresh display" },
- { "Interface theme", "Purple accent", "Animated transitions", "Custom notifications", "Controller navigation", "Show sidebar", "Show top tabs", "Scale", "Show FPS counter", "Show status bar", "Reduce motion", "Restore defaults" }
+ { "Interface theme", "Purple accent", "Animated transitions", "Custom notifications", "Controller navigation", "Show sidebar", "Show top tabs", "Scale", "Show FPS counter", "Show status bar", "Reduce motion", "Save configuration" }
 };
 static bool g_values[PAGE_COUNT][12] = {};
 static float g_toggleAnim[PAGE_COUNT][12] = {};
@@ -57,6 +57,9 @@ static volatile int g_toastLock = 0;
 static const char* kChoices[] = { "Default", "Compact", "Expanded" };
 static ImU32 C(int r,int g,int b,int a=255);
 static void SyncRailToPage();
+static ImU32 Accent(int alpha=255);
+static const char* ThemeName();
+static const char* ItemHint(int page,int item);
 static bool g_favorites[PAGE_COUNT][12] = {};
 static int g_recentPage[8] = {}, g_recentItem[8] = {}, g_recentCount = 0;
 static int g_viewMode = 0; // 0 normal, 1 favorites, 2 recent, 3 search
@@ -492,7 +495,7 @@ static void ResetAll() {
     g_page=PAGE_HOME; g_sel=0; g_viewMode=0; g_search[0]=0; SyncRailToPage();
     OvNotify("HAVIK preferences reset");
 }
-static ImU32 Accent(int alpha=255) {
+static ImU32 Accent(int alpha) {
     const int theme=g_selectors[PAGE_SETTINGS][1]%4;
     if(theme==1) return C(92,153,255,alpha);
     if(theme==2) return C(245,83,111,alpha);
