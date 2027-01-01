@@ -302,7 +302,7 @@ static void DrawCard(ImDrawList* dl, ImVec2 p, ImVec2 sz, const char* title, int
     const ImVec2 titleSize=ImGui::CalcTextSize(title);
     dl->AddText(ImVec2(p.x+(sz.x-titleSize.x)*0.5f,p.y+8),C(235,220,249),title);
     dl->AddLine(ImVec2(p.x+8,p.y+30),ImVec2(p.x+sz.x-8,p.y+30),C(121,60,165,145),1.0f);
-    const float rowH=34.0f;
+    const float rowH=fminf(36.0f,fmaxf(29.0f,(sz.y-39.0f)/(float)(count>0?count:1)));
     for(int i=0;i<count;i++) {
         const int idx=first+i;
         const float y=p.y+35.0f+i*rowH;
@@ -317,9 +317,15 @@ static void DrawCard(ImDrawList* dl, ImVec2 p, ImVec2 sz, const char* title, int
         }
         const char* label=kLabels[page][idx];
         const float right=p.x+sz.x-13.0f;
-        const float reserve=(idx==3||idx==9)?112.0f:((page==PAGE_SETTINGS&&(idx==1||idx==5))?100.0f:((idx==7||idx==6||idx==11)?88.0f:42.0f));
+        float controlW=34.0f;
+        if(idx==3||idx==9) controlW=ImGui::CalcTextSize(kChoices[g_selectors[page][idx]%3]).x+24.0f;
+        else if(page==PAGE_SETTINGS&&(idx==1||idx==5)) controlW=ImGui::CalcTextSize(idx==1?ThemeName():(g_selectors[page][idx]==0?"2.0s":g_selectors[page][idx]==1?"3.2s":"5.0s")).x+24.0f;
+        else if(idx==6||idx==11) controlW=42.0f;
+        else if(idx==7) controlW=66.0f;
+        const float starW=g_favorites[page][idx]?15.0f:0.0f;
+        const float labelMax=right-p.x-14.0f-controlW-starW-12.0f;
         char compact[64];
-        FitLabel(compact,sizeof(compact),label,right-reserve-(p.x+14.0f));
+        FitLabel(compact,sizeof(compact),label,labelMax);
         const ImU32 textColor=selected?C(255,255,255):C(213,204,224);
         dl->AddText(ImVec2(p.x+14,y+7),textColor,compact);
         if(g_favorites[page][idx]) dl->AddText(ImVec2(p.x+sz.x-42,y+7),Accent(),"*");
@@ -358,13 +364,13 @@ static void DrawCard(ImDrawList* dl, ImVec2 p, ImVec2 sz, const char* title, int
 }
 static void DrawMenu(uint32_t w,uint32_t h) {
     const float uiScale=0.95f+g_sliders[PAGE_SETTINGS][7]*0.10f;
-    float scale=(h>=600)?1.0f:fminf((float)w/1600.0f,(float)h/900.0f);
-    if(scale>1.0f) scale=1.0f;
-    if(h>=520 && scale<0.90f) scale=0.90f;
-    if(scale<0.72f) scale=0.72f;
+    const float fitW=(float)w*0.92f/595.0f;
+    const float fitH=(float)h*0.90f/550.0f;
+    float scale=fminf(1.0f,fminf(fitW,fitH));
+    if(scale<0.55f) scale=0.55f;
     scale*=uiScale;
     ImGui::GetIO().FontGlobalScale=scale;
-    const float mw=620.0f*scale, mh=540.0f*scale;
+    const float mw=595.0f*scale, mh=550.0f*scale;
     const float eased=g_openAnim*g_openAnim*(3.0f-2.0f*g_openAnim);
     const float actualW=mw*(0.975f+0.025f*eased);
     const float actualH=mh*(0.975f+0.025f*eased);
@@ -454,22 +460,21 @@ static void DrawMenu(uint32_t w,uint32_t h) {
     dl->AddLine(ImVec2(contentX,subY+44),ImVec2(p.x+actualW-12,subY+44),C(108,61,137,170),1.0f);
     const float contentY=p.y+130.0f;
     const int columns=2;
-    const int rows=12/columns;
-    const float gap=7.0f;
-    const float cardW=(contentW-gap*(columns-1)-7.0f)/(float)columns;
+    const float gap=8.0f;
+    const float cardW=(contentW-gap-4.0f)/(float)columns;
     const float cardsAreaH=actualH-168.0f;
-    const int cardsPerColumn=rows/2;
-    const float cardGap=6.0f;
-    const float cardH=(cardsAreaH-cardGap*(cardsPerColumn-1))/(float)cardsPerColumn;
+    const int cardsPerColumn=2;
+    const float cardGap=8.0f;
+    const float cardH=(cardsAreaH-cardGap)/(float)cardsPerColumn;
     if(g_viewMode==0) {
-        const char* sectionTitles[6]={"PLAYER","QUICK OPTIONS","MISC / TOOLS","APPEARANCE","MOVEMENT","UTILITY"};
+        const char* sectionTitles[4]={"PLAYER","QUICK OPTIONS","MISC / TOOLS","APPEARANCE"};
         for(int c=0;c<columns;c++) {
             for(int section=0;section<cardsPerColumn;section++) {
-                const int first=c*rows+section*2;
+                const int first=c*6+section*3;
                 const int titleIndex=c*cardsPerColumn+section;
                 const float cy=contentY+section*(cardH+cardGap);
                 DrawCard(dl,ImVec2(contentX+c*(cardW+gap),cy),ImVec2(cardW,cardH),
-                    sectionTitles[titleIndex%6],first,2,g_page);
+                    sectionTitles[titleIndex],first,3,g_page);
             }
         }
     } else {
