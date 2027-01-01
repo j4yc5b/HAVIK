@@ -29,6 +29,7 @@ static const char* kLabels[PAGE_COUNT][12] = {
  { "Interface theme", "Purple accent", "Animated transitions", "Custom notifications", "Controller navigation", "Show sidebar", "Show top tabs", "Scale", "Show FPS counter", "Show status bar", "Reduce motion", "Restore defaults" }
 };
 static bool g_values[PAGE_COUNT][12] = {};
+static float g_toggleAnim[PAGE_COUNT][12] = {};
 static float g_sliders[PAGE_COUNT][12] = {};
 static int g_selectors[PAGE_COUNT][12] = {};
 static bool g_open = false;
@@ -101,8 +102,9 @@ static void DrawCard(ImDrawList* dl, ImVec2 p, ImVec2 sz, const char* title, int
         } else {
             const bool on=g_values[page][idx];
             const ImVec2 a(p.x+sz.x-48,y+7), b(p.x+sz.x-15,y+23);
-            dl->AddRectFilled(a,b,on?C(151,67,220):C(65,60,74),8.0f);
-            const float cx=on?b.x-8.0f:a.x+8.0f;
+            const float t=g_toggleAnim[page][idx];
+            dl->AddRectFilled(a,b,C((int)(65+86*t),(int)(60+7*t),(int)(74+146*t)),8.0f);
+            const float cx=(a.x+8.0f)+(b.x-a.x-16.0f)*t;
             dl->AddCircleFilled(ImVec2(cx,y+15),5.5f,C(248,242,255));
         }
     }
@@ -239,7 +241,7 @@ void Init() {
     ImGuiStyle& s=ImGui::GetStyle();
     s.WindowRounding=11.0f; s.FrameRounding=5.0f; s.GrabRounding=5.0f;
     s.WindowPadding=ImVec2(0,0); s.Colors[ImGuiCol_WindowBg]=ImVec4(0.035f,0.025f,0.055f,0.96f);
-    for(int p=0;p<PAGE_COUNT;p++) { g_sliders[p][7]=0.75f; g_values[p][1]=true; g_values[p][4]=true; }
+    for(int p=0;p<PAGE_COUNT;p++) { g_sliders[p][7]=0.75f; g_values[p][1]=true; g_values[p][4]=true; for(int i=0;i<12;i++) g_toggleAnim[p][i]=g_values[p][i]?1.0f:0.0f; }
     OvLog("[HAVIK] UI context ready");
 }
 bool IsOpen(){return g_open;}
@@ -340,6 +342,8 @@ ImDrawData* Frame(uint32_t w,uint32_t h) {
     io.Fonts->SetTexID((ImTextureID)(intptr_t)OvGnm::FontTexture());
     const float target=g_open?1.0f:0.0f;
     const float speed=io.DeltaTime*9.0f;
+    const float toggleStep=1.0f-expf(-io.DeltaTime*15.0f);
+    for(int p=0;p<PAGE_COUNT;p++) for(int i=0;i<12;i++) { const float goal=g_values[p][i]?1.0f:0.0f; g_toggleAnim[p][i]+=(goal-g_toggleAnim[p][i])*toggleStep; if(fabsf(goal-g_toggleAnim[p][i])<0.002f) g_toggleAnim[p][i]=goal; }
     g_openAnim+=(target-g_openAnim)*((speed>1.0f)?1.0f:speed);
     ImGui::NewFrame();
     if(g_openAnim>0.01f) DrawMenu(w,h);
