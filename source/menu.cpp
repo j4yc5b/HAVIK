@@ -54,7 +54,7 @@ static char g_toast[160] = {};
 static uint64_t g_toastAt = 0;
 static volatile int g_toastLock = 0;
 static const char* kChoices[] = { "Default", "Compact", "Expanded" };
-static ImU32 C(int r,int g,int b,int a);
+static ImU32 C(int r,int g,int b,int a=255);
 static void SyncRailToPage();
 static bool g_favorites[PAGE_COUNT][12] = {};
 static int g_recentPage[8] = {}, g_recentItem[8] = {}, g_recentCount = 0;
