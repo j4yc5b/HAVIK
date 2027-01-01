@@ -131,10 +131,10 @@ static void DrawMenu(uint32_t w,uint32_t h) {
     // Two-column, four-card layout, matching the reference's compact control density.
     const float contentX=p.x+61.0f, contentY=p.y+108.0f;
     const float gap=10.0f, colW=(mw-77.0f-gap)/2.0f, cardH=190.0f;
-    DrawCard(dl,ImVec2(contentX,contentY),ImVec2(colW,cardH),"GENERAL",0,4,g_page);
-    DrawCard(dl,ImVec2(contentX,contentY+cardH+9),ImVec2(colW,cardH),"PLAYER / SESSION",4,4,g_page);
-    DrawCard(dl,ImVec2(contentX+colW+gap,contentY),ImVec2(colW,cardH),"OPTIONS",8,2,g_page);
-    DrawCard(dl,ImVec2(contentX+colW+gap,contentY+cardH+9),ImVec2(colW,cardH),"TOOLS",10,2,g_page);
+    DrawCard(dl,ImVec2(contentX,contentY),ImVec2(colW,cardH),"GENERAL",0,3,g_page);
+    DrawCard(dl,ImVec2(contentX,contentY+cardH+9),ImVec2(colW,cardH),"PLAYER / SESSION",3,3,g_page);
+    DrawCard(dl,ImVec2(contentX+colW+gap,contentY),ImVec2(colW,cardH),"OPTIONS",6,3,g_page);
+    DrawCard(dl,ImVec2(contentX+colW+gap,contentY+cardH+9),ImVec2(colW,cardH),"TOOLS",9,3,g_page);
     // Footer and status.
     dl->AddLine(ImVec2(contentX,p.y+mh-31),ImVec2(p.x+mw-13,p.y+mh-31),C(104,58,132,160));
     char status[80]; snprintf(status,sizeof(status),"HAVIK  |  %.0f FPS  |  L1/R1 CATEGORY  -  X SELECT",g_fps);
@@ -177,7 +177,7 @@ static void Adjust(int dir) {
     } else if(i==3 || i==9) {
         g_selectors[p][i]=(g_selectors[p][i]+dir+3)%3;
     } else if(i==6 || i==11) {
-        OvNotify("Action slot is ready for its feature handler");
+        if(dir>0) OvNotify("Action slot is ready for its feature handler");
     } else {
         g_values[p][i]=!g_values[p][i];
         OvNotify("%s: %s",kLabels[p][i],g_values[p][i]?"ON":"OFF");
