@@ -54,6 +54,155 @@ static char g_toast[160] = {};
 static uint64_t g_toastAt = 0;
 static volatile int g_toastLock = 0;
 static const char* kChoices[] = { "Default", "Compact", "Expanded" };
+static bool g_favorites[PAGE_COUNT][12] = {};
+static int g_recentPage[8] = {}, g_recentItem[8] = {}, g_recentCount = 0;
+static int g_viewMode = 0; // 0 normal, 1 favorites, 2 recent, 3 search
+static int g_viewPage[PAGE_COUNT*12], g_viewItem[PAGE_COUNT*12], g_viewCount = 0;
+static char g_search[32] = {};
+static bool g_searchKeyboard = false;
+static int g_keyboardSel = 0;
+static float g_pageAnim = 1.0f;
+static uint64_t g_optionsDownAt = 0;
+static bool g_optionsTracking = false, g_optionsLongFired = false;
+static char g_toastQueue[5][160] = {};
+static int g_toastHead = 0, g_toastTail = 0;
+struct HavikConfig {
+    char magic[8];
+    uint32_t version;
+    bool values[PAGE_COUNT][12];
+    float sliders[PAGE_COUNT][12];
+    int selectors[PAGE_COUNT][12];
+    bool favorites[PAGE_COUNT][12];
+    int lastSel[PAGE_COUNT];
+    int page;
+};
+static void SaveConfig() {
+    HavikConfig cfg = {};
+    memcpy(cfg.magic, "HAVIKQ1", 7);
+    cfg.version = 1;
+    memcpy(cfg.values, g_values, sizeof(g_values));
+    memcpy(cfg.sliders, g_sliders, sizeof(g_sliders));
+    memcpy(cfg.selectors, g_selectors, sizeof(g_selectors));
+    memcpy(cfg.favorites, g_favorites, sizeof(g_favorites));
+    memcpy(cfg.lastSel, g_lastSel, sizeof(g_lastSel));
+    cfg.page = g_page;
+    int fd = sceKernelOpen("/data/HAVIK.cfg", 0x601, 0777);
+    if (fd < 0) { OvNotify("Could not save HAVIK config"); return; }
+    const int n = (int)sceKernelWrite(fd, &cfg, sizeof(cfg));
+    sceKernelClose(fd);
+    OvNotify(n == (int)sizeof(cfg) ? "HAVIK config saved" : "Config save incomplete");
+}
+static void LoadConfig() {
+    HavikConfig cfg = {};
+    int fd = sceKernelOpen("/data/HAVIK.cfg", 0, 0);
+    if (fd < 0) { OvNotify("No saved HAVIK config found"); return; }
+    const int n = (int)sceKernelRead(fd, &cfg, sizeof(cfg));
+    sceKernelClose(fd);
+    if (n != (int)sizeof(cfg) || memcmp(cfg.magic, "HAVIKQ1", 7) || cfg.version != 1) {
+        OvNotify("Saved config is invalid"); return;
+    }
+    memcpy(g_values, cfg.values, sizeof(g_values));
+    memcpy(g_sliders, cfg.sliders, sizeof(g_sliders));
+    memcpy(g_selectors, cfg.selectors, sizeof(g_selectors));
+    memcpy(g_favorites, cfg.favorites, sizeof(g_favorites));
+    memcpy(g_lastSel, cfg.lastSel, sizeof(g_lastSel));
+    if (cfg.page >= 0 && cfg.page < PAGE_COUNT) g_page = cfg.page;
+    g_sel = g_lastSel[g_page];
+    SyncRailToPage();
+    OvNotify("HAVIK config loaded");
+}
+static void RecordRecent(int page, int item) {
+    for (int i=0;i<g_recentCount;i++) if (g_recentPage[i]==page && g_recentItem[i]==item) {
+        for (int j=i;j>0;j--) { g_recentPage[j]=g_recentPage[j-1]; g_recentItem[j]=g_recentItem[j-1]; }
+        g_recentPage[0]=page; g_recentItem[0]=item; return;
+    }
+    const int n=g_recentCount<8?g_recentCount++:7;
+    for(int i=n;i>0;i--) { g_recentPage[i]=g_recentPage[i-1]; g_recentItem[i]=g_recentItem[i-1]; }
+    g_recentPage[0]=page; g_recentItem[0]=item;
+}
+static bool ContainsNoCase(const char* text, const char* query) {
+    if (!query[0]) return true;
+    for (const char* p=text; *p; ++p) {
+        const char* a=p; const char* b=query;
+        while (*a && *b) {
+            char ca=*a, cb=*b;
+            if(ca>='A'&&ca<='Z') ca=(char)(ca+32);
+            if(cb>='A'&&cb<='Z') cb=(char)(cb+32);
+            if(ca!=cb) break;
+            ++a; ++b;
+        }
+        if(!*b) return true;
+    }
+    return false;
+}
+static void BuildView() {
+    g_viewCount=0;
+    if(g_viewMode==1) {
+        for(int p=0;p<PAGE_COUNT;p++) for(int i=0;i<12;i++)
+            if(g_favorites[p][i]) { g_viewPage[g_viewCount]=p; g_viewItem[g_viewCount++]=i; }
+    } else if(g_viewMode==2) {
+        for(int i=0;i<g_recentCount;i++) { g_viewPage[g_viewCount]=g_recentPage[i]; g_viewItem[g_viewCount++]=g_recentItem[i]; }
+    } else if(g_viewMode==3 && g_search[0]) {
+        for(int p=0;p<PAGE_COUNT;p++) for(int i=0;i<12;i++)
+            if(ContainsNoCase(kLabels[p][i],g_search)) { g_viewPage[g_viewCount]=p; g_viewItem[g_viewCount++]=i; }
+    }
+    if(g_sel>=g_viewCount) g_sel=g_viewCount?g_viewCount-1:0;
+}
+static void DrawViewList(ImDrawList* dl, float x, float y, float w, float h) {
+    BuildView();
+    const char* heading=g_viewMode==1?"FAVORITES":g_viewMode==2?"RECENTLY USED":"SEARCH RESULTS";
+    dl->AddText(ImVec2(x+8,y+5),C(224,197,245),heading);
+    if(g_viewMode==3) {
+        char query[48]; snprintf(query,sizeof(query),"QUERY: %s",g_search[0]?g_search:"(press SQUARE to search)");
+        dl->AddText(ImVec2(x+w-210,y+5),C(169,145,190),query);
+    }
+    dl->AddLine(ImVec2(x,y+25),ImVec2(x+w,y+25),C(108,61,137,170),1.0f);
+    if(!g_viewCount) {
+        const char* empty=g_viewMode==1?"No favorites yet. Press L3 on any option to add one.":
+            g_viewMode==2?"Recently selected options will appear here.":"No matches. Press SQUARE to enter a search.";
+        dl->AddText(ImVec2(x+12,y+48),C(174,158,190),empty);
+        return;
+    }
+    const int visible=(int)((h-42.0f)/31.0f)>1?(int)((h-42.0f)/31.0f):1;
+    const int start=(g_sel>=visible)?g_sel-visible+1:0;
+    for(int n=0;n<visible && start+n<g_viewCount;n++) {
+        const int index=start+n, p=g_viewPage[index], item=g_viewItem[index];
+        const float ry=y+32+n*31.0f;
+        ImVec2 a(x+5,ry), b(x+w-5,ry+27);
+        if(index==g_sel) {
+            dl->AddRectFilled(a,b,C(102,37,155,226),4.0f);
+            dl->AddRect(a,b,C(190,118,239,170),4.0f,0,1.0f);
+        }
+        dl->AddText(ImVec2(x+14,ry+6),index==g_sel?C(255,255,255):C(213,204,224),kLabels[p][item]);
+        char category[48]; snprintf(category,sizeof(category),"%s  /  %s",kPages[p],kRailNames[p==PAGE_SELF?0:p==PAGE_ONLINE?1:p==PAGE_VEHICLE?4:p==PAGE_WEAPON?5:p==PAGE_WORLD?9:10]);
+        const ImVec2 ts=ImGui::CalcTextSize(category);
+        dl->AddText(ImVec2(x+w-ts.x-14,ry+6),C(158,139,177),category);
+    }
+}
+static void DrawKeyboard(ImDrawList* dl, float x, float y, float w) {
+    const char* keys="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -_";
+    const int keyCount=39, cols=8;
+    const float panelW=360.0f, panelH=194.0f, px=x+(w-panelW)*0.5f, py=y+32.0f;
+    dl->AddRectFilled(ImVec2(px,py),ImVec2(px+panelW,py+panelH),C(13,9,21,248),8.0f);
+    dl->AddRect(ImVec2(px,py),ImVec2(px+panelW,py+panelH),C(164,79,211,240),8.0f,0,1.2f);
+    char line[64]; snprintf(line,sizeof(line),"SEARCH: %s",g_search);
+    dl->AddText(ImVec2(px+12,py+10),C(245,232,255),line);
+    dl->AddLine(ImVec2(px+10,py+31),ImVec2(px+panelW-10,py+31),C(108,61,137,170),1.0f);
+    for(int i=0;i<keyCount;i++) {
+        const int row=i/cols, col=i%cols;
+        const float kx=px+12+col*42.0f, ky=py+40+row*28.0f;
+        ImVec2 a(kx,ky), b(kx+36,ky+23);
+        if(i==g_keyboardSel) dl->AddRectFilled(a,b,C(126,52,174,245),4.0f);
+        char label[8]={};
+        if(i<36) label[0]=keys[i];
+        else if(i==36) strcpy(label,"SP");
+        else if(i==37) strcpy(label,"DEL");
+        else strcpy(label,"OK");
+        dl->AddText(ImVec2(kx+5,ky+5),i==g_keyboardSel?C(255,255,255):C(205,190,218),label);
+    }
+    dl->AddText(ImVec2(px+12,py+180),C(166,148,187),"D-PAD MOVE   X TYPE   TRIANGLE DELETE   SQUARE DONE");
+}
+
 static uint32_t NavigationRepeat(uint32_t buttons, uint32_t pressed) {
     const uint32_t mask=OV_BTN_UP|OV_BTN_DOWN|OV_BTN_LEFT|OV_BTN_RIGHT;
     const uint32_t raw=buttons&mask;
@@ -152,7 +301,8 @@ static void DrawCard(ImDrawList* dl, ImVec2 p, ImVec2 sz, const char* title, int
     dl->AddText(ImVec2(p.x+10,p.y+sz.y-13),C(150,130,169),countText);
 }
 static void DrawMenu(uint32_t w,uint32_t h) {
-    const float scale=(w>=1600)?1.0f:0.84f;
+    const float uiScale=0.85f+g_sliders[PAGE_SETTINGS][7]*0.30f;
+    const float scale=((w>=1600)?1.0f:0.84f)*uiScale;
     const float mw=660.0f*scale, mh=480.0f*scale;
     const float eased=g_openAnim*g_openAnim*(3.0f-2.0f*g_openAnim);
     const float actualW=mw*(0.975f+0.025f*eased);
@@ -227,15 +377,24 @@ static void DrawMenu(uint32_t w,uint32_t h) {
     const int cardsPerColumn=rows/2;
     const float cardGap=6.0f;
     const float cardH=(cardsAreaH-cardGap*(cardsPerColumn-1))/(float)cardsPerColumn;
-    const char* sectionTitles[6]={"PLAYER","QUICK OPTIONS","MISC / TOOLS","APPEARANCE","MOVEMENT","UTILITY"};
-    for(int c=0;c<columns;c++) {
-        for(int section=0;section<cardsPerColumn;section++) {
-            const int first=c*rows+section*2;
-            const int titleIndex=c*cardsPerColumn+section;
-            const float cy=contentY+section*(cardH+cardGap);
-            DrawCard(dl,ImVec2(contentX+c*(cardW+gap),cy),ImVec2(cardW,cardH),
-                sectionTitles[titleIndex%6],first,2,g_page);
+    if(g_viewMode==0) {
+        const char* sectionTitles[6]={"PLAYER","QUICK OPTIONS","MISC / TOOLS","APPEARANCE","MOVEMENT","UTILITY"};
+        for(int c=0;c<columns;c++) {
+            for(int section=0;section<cardsPerColumn;section++) {
+                const int first=c*rows+section*2;
+                const int titleIndex=c*cardsPerColumn+section;
+                const float cy=contentY+section*(cardH+cardGap);
+                DrawCard(dl,ImVec2(contentX+c*(cardW+gap),cy),ImVec2(cardW,cardH),
+                    sectionTitles[titleIndex%6],first,2,g_page);
+            }
         }
+    } else {
+        DrawViewList(dl,contentX,contentY,contentW,cardsAreaH);
+    }
+    if(g_searchKeyboard) DrawKeyboard(dl,contentX,contentY,contentW);
+    if(g_pageAnim<0.98f) {
+        const int fade=(int)((1.0f-g_pageAnim)*150.0f);
+        dl->AddRectFilled(ImVec2(contentX,contentY),ImVec2(contentX+contentW,contentY+cardsAreaH),C(10,7,16,fade));
     }
     const float scrollX=p.x+actualW-7.0f;
     dl->AddRectFilled(ImVec2(scrollX,contentY+4),ImVec2(scrollX+2.5f,contentY+cardH-4),C(61,43,74,205),2.0f);
@@ -245,10 +404,16 @@ static void DrawMenu(uint32_t w,uint32_t h) {
     dl->AddLine(ImVec2(contentX,footerY),ImVec2(p.x+actualW-11,footerY),C(128,62,163,165),1.0f);
     char status[48]; snprintf(status,sizeof(status),"%.0f FPS",g_fps);
     dl->AddText(ImVec2(p.x+actualW-57,footerY+9),C(168,151,185),status);
-    const char* hint=g_submenu>=0?"UP/DOWN MOVE  |  X SELECT  |  CIRCLE BACK":
-        (g_railFocus?"SIDEBAR  |  UP/DOWN MOVE  |  X OPEN  |  TRIANGLE BACK":
-        "D-PAD MOVE  |  L1/R1 CATEGORY  |  X SELECT  |  CIRCLE BACK");
+    char hint[144];
+    if(g_searchKeyboard) snprintf(hint,sizeof(hint),"SEARCH KEYBOARD  |  X TYPE  |  TRIANGLE DELETE  |  SQUARE DONE");
+    else if(g_viewMode) snprintf(hint,sizeof(hint),"UP/DOWN SELECT  |  X OPEN  |  R3 CHANGE VIEW  |  L3 FAVORITE");
+    else snprintf(hint,sizeof(hint),"%s  |  L3 FAVORITE  |  R3 VIEWS  |  SQUARE SEARCH",
+        g_railFocus?"SIDEBAR: UP/DOWN MOVE  |  X OPEN":"D-PAD MOVE  |  L1/R1 CATEGORY  |  X SELECT");
     dl->AddText(ImVec2(contentX,footerY+9),C(168,151,185),hint);
+    if(!g_searchKeyboard && g_viewMode==0) {
+        char tip[96]; snprintf(tip,sizeof(tip),"SELECTED: %s",kLabels[g_page][g_sel]);
+        dl->AddText(ImVec2(contentX+3,subY+2),C(172,150,194),tip);
+    }
     ImGui::End();
     ImGui::PopStyleColor();
     ImGui::PopStyleVar(4);
@@ -262,7 +427,17 @@ static void DrawToast(uint32_t w) {
     UnlockToast();
     if(!msg[0] || !at) return;
     const float age=(float)(now-at)/1000000.0f;
-    if(age>3.2f) return;
+    if(age>3.2f) {
+        LockToast();
+        if(g_toastHead!=g_toastTail) {
+            strncpy(g_toast,g_toastQueue[g_toastHead],sizeof(g_toast)-1);
+            g_toast[g_toastTail==g_toastHead?0:sizeof(g_toast)-1]=g_toast[g_toastTail==g_toastHead?0:sizeof(g_toast)-1];
+            g_toastHead=(g_toastHead+1)%5;
+            g_toastAt=now;
+        } else { g_toast[0]=0; g_toastAt=0; }
+        UnlockToast();
+        return;
+    }
     float a=1.0f;
     if(age<0.18f) a=age/0.18f;
     else if(age>2.65f) a=(3.2f-age)/0.55f;
@@ -280,6 +455,7 @@ static void DrawToast(uint32_t w) {
     dl->AddRectFilled(ImVec2(x+9,y+height-5),ImVec2(x+9+(width-18)*(1.0f-age/3.2f),y+height-3),C(183,90,247,alpha),1.0f);
 }
 static void Adjust(int dir) {
+    RecordRecent(g_page,g_sel);
     const int i=g_sel, p=g_page;
     if(i==7) {
         g_sliders[p][i]+=0.05f*(float)dir;
@@ -304,7 +480,8 @@ void Init() {
     ImGuiStyle& s=ImGui::GetStyle();
     s.WindowRounding=11.0f; s.FrameRounding=5.0f; s.GrabRounding=5.0f;
     s.WindowPadding=ImVec2(0,0); s.Colors[ImGuiCol_WindowBg]=ImVec4(0.035f,0.025f,0.055f,0.96f);
-    for(int p=0;p<PAGE_COUNT;p++) { g_sliders[p][7]=0.75f; g_values[p][1]=true; g_values[p][4]=true; for(int i=0;i<12;i++) g_toggleAnim[p][i]=g_values[p][i]?1.0f:0.0f; }
+    for(int p=0;p<PAGE_COUNT;p++) { g_sliders[p][7]=0.50f; g_values[p][1]=true; g_values[p][4]=true; for(int i=0;i<12;i++) g_toggleAnim[p][i]=g_values[p][i]?1.0f:0.0f; }
+    LoadConfig();
     OvLog("[HAVIK] UI context ready");
 }
 bool IsOpen(){return g_open;}
@@ -312,8 +489,12 @@ void SetFps(float fps){g_fps=fps;}
 void Notify(const char* msg) {
     if(!msg) return;
     LockToast();
-    strncpy(g_toast,msg,sizeof(g_toast)-1); g_toast[sizeof(g_toast)-1]=0;
-    g_toastAt=0;
+    if(!g_toast[0] || !g_toastAt) {
+        strncpy(g_toast,msg,sizeof(g_toast)-1); g_toast[sizeof(g_toast)-1]=0; g_toastAt=0;
+    } else {
+        const int next=(g_toastTail+1)%5;
+        if(next!=g_toastHead) { strncpy(g_toastQueue[g_toastTail],msg,sizeof(g_toastQueue[0])-1); g_toastQueue[g_toastTail][sizeof(g_toastQueue[0])-1]=0; g_toastTail=next; }
+    }
     UnlockToast();
 }
 uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t) {
@@ -349,6 +530,52 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t) {
         return 0xFFFFFFFFu;
     }
     if(!g_open) return 0xFFFFFFFFu;
+    if(g_optionsTracking && !(buttons&OV_BTN_OPTIONS)) {
+        if(!g_optionsLongFired) SaveConfig();
+        g_optionsTracking=false; g_optionsDownAt=0; g_optionsLongFired=false;
+    }
+    if(buttons&OV_BTN_OPTIONS) {
+        if(!g_optionsTracking) { g_optionsTracking=true; g_optionsDownAt=sceKernelGetProcessTime(); g_optionsLongFired=false; }
+        if(!g_optionsLongFired && sceKernelGetProcessTime()-g_optionsDownAt>=700000) { LoadConfig(); g_optionsLongFired=true; }
+        return 0xFFFFFFFFu;
+    }
+    if(g_searchKeyboard) {
+        const int cols=8, maxSel=38;
+        if(nav&OV_BTN_UP) g_keyboardSel=(g_keyboardSel+maxSel+1-cols)%(maxSel+1);
+        else if(nav&OV_BTN_DOWN) g_keyboardSel=(g_keyboardSel+cols)%(maxSel+1);
+        else if(nav&OV_BTN_LEFT) g_keyboardSel=(g_keyboardSel+maxSel)%(maxSel+1);
+        else if(nav&OV_BTN_RIGHT) g_keyboardSel=(g_keyboardSel+1)%(maxSel+1);
+        else if(pressed&OV_BTN_TRIANGLE) { size_t n=strlen(g_search); if(n) g_search[n-1]=0; }
+        else if(pressed&OV_BTN_CIRCLE) { g_searchKeyboard=false; }
+        else if(pressed&OV_BTN_SQUARE) { g_searchKeyboard=false; BuildView(); }
+        else if(pressed&OV_BTN_CROSS) {
+            if(g_keyboardSel<36) { size_t n=strlen(g_search); if(n<sizeof(g_search)-1) { const char* keys="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -_"; g_search[n]=keys[g_keyboardSel]; g_search[n+1]=0; } }
+            else if(g_keyboardSel==36) { size_t n=strlen(g_search); if(n<sizeof(g_search)-1) { g_search[n]=' '; g_search[n+1]=0; } }
+            else if(g_keyboardSel==37) { size_t n=strlen(g_search); if(n) g_search[n-1]=0; }
+            else g_searchKeyboard=false;
+            BuildView();
+        }
+        return 0xFFFFFFFFu;
+    }
+    if(pressed&OV_BTN_SQUARE) { g_viewMode=3; g_search[0]=0; g_searchKeyboard=true; g_keyboardSel=0; g_sel=0; return 0xFFFFFFFFu; }
+    if(pressed&OV_BTN_L3) {
+        const int p=g_viewMode?g_viewPage[g_sel]:g_page, i=g_viewMode?g_viewItem[g_sel]:g_sel;
+        if(!g_viewMode || g_viewCount>0) { g_favorites[p][i]=!g_favorites[p][i]; OvNotify(g_favorites[p][i]?"Added to favorites":"Removed from favorites"); }
+        return 0xFFFFFFFFu;
+    }
+    if(pressed&OV_BTN_R3) { g_viewMode=(g_viewMode+1)%3; g_sel=0; BuildView(); OvNotify(g_viewMode==1?"Favorites":g_viewMode==2?"Recently used":"Normal view"); return 0xFFFFFFFFu; }
+    if(g_viewMode) {
+        BuildView();
+        if(nav&OV_BTN_DOWN) { if(g_viewCount) g_sel=(g_sel+1)%g_viewCount; }
+        else if(nav&OV_BTN_UP) { if(g_viewCount) g_sel=(g_sel+g_viewCount-1)%g_viewCount; }
+        else if(pressed&OV_BTN_CROSS && g_viewCount) {
+            const int p=g_viewPage[g_sel], i=g_viewItem[g_sel];
+            g_page=p; g_sel=i; g_lastSel[p]=i; SyncRailToPage(); RecordRecent(p,i); g_viewMode=0;
+            if(i==4||i==5||i==6||i==10||i==11) { g_submenu=i; g_subSel=0; }
+            else Adjust(+1);
+        }
+        return 0xFFFFFFFFu;
+    }
     if(g_submenu>=0) {
         if(nav&OV_BTN_DOWN) g_subSel=(g_subSel+1)%6;
         else if(nav&OV_BTN_UP) g_subSel=(g_subSel+5)%6;
@@ -363,13 +590,13 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t) {
         }
         OvNotify(g_railFocus?"Sidebar navigation":"Content navigation");
     }
-    else if(pressed&OV_BTN_L1) { g_lastSel[g_page]=g_sel; g_page=(g_page+PAGE_COUNT-1)%PAGE_COUNT; g_sel=g_lastSel[g_page]; SyncRailToPage(); g_railFocus=false; OvNotify(kPages[g_page]); }
-    else if(pressed&OV_BTN_R1) { g_lastSel[g_page]=g_sel; g_page=(g_page+1)%PAGE_COUNT; g_sel=g_lastSel[g_page]; SyncRailToPage(); g_railFocus=false; OvNotify(kPages[g_page]); }
+    else if(pressed&OV_BTN_L1) { g_lastSel[g_page]=g_sel; g_page=(g_page+PAGE_COUNT-1)%PAGE_COUNT; g_sel=g_lastSel[g_page]; SyncRailToPage(); g_railFocus=false; g_pageAnim=0.0f; OvNotify(kPages[g_page]); }
+    else if(pressed&OV_BTN_R1) { g_lastSel[g_page]=g_sel; g_page=(g_page+1)%PAGE_COUNT; g_sel=g_lastSel[g_page]; SyncRailToPage(); g_railFocus=false; g_pageAnim=0.0f; OvNotify(kPages[g_page]); }
     else if(g_railFocus) {
         if(nav&OV_BTN_DOWN) g_railSel=(g_railSel+1)%13;
         else if(nav&OV_BTN_UP) g_railSel=(g_railSel+12)%13;
         else if(pressed&OV_BTN_CROSS) {
-            g_lastSel[g_page]=g_sel; g_page=kRailPage[g_railSel]; g_sel=g_lastSel[g_page]; g_submenu=-1; g_railFocus=false;
+            g_lastSel[g_page]=g_sel; g_page=kRailPage[g_railSel]; g_sel=g_lastSel[g_page]; g_submenu=-1; g_railFocus=false; g_pageAnim=0.0f;
             OvNotify(kPages[g_page]);
         }
     }
@@ -386,7 +613,9 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t) {
     else if(pressed&OV_BTN_L2) Adjust(-1);
     else if(pressed&OV_BTN_R2) Adjust(+1);
     else if(pressed&OV_BTN_CROSS) {
-        if(g_sel==4 || g_sel==5 || g_sel==6 || g_sel==10 || g_sel==11) {
+        RecordRecent(g_page,g_sel);
+        if(g_sel==11 && g_page==PAGE_SETTINGS) { SaveConfig(); }
+        else if(g_sel==4 || g_sel==5 || g_sel==6 || g_sel==10 || g_sel==11) {
             g_submenu=g_sel; g_subSel=0; OvNotify("Opened submenu");
         } else Adjust(+1);
     }
@@ -400,6 +629,7 @@ ImDrawData* Frame(uint32_t w,uint32_t h) {
     const float target=g_open?1.0f:0.0f;
     const float speed=io.DeltaTime*9.0f;
     const float toggleStep=1.0f-expf(-io.DeltaTime*15.0f);
+    g_pageAnim+=(1.0f-g_pageAnim)*(1.0f-expf(-io.DeltaTime*13.0f));
     for(int p=0;p<PAGE_COUNT;p++) for(int i=0;i<12;i++) { const float goal=g_values[p][i]?1.0f:0.0f; g_toggleAnim[p][i]+=(goal-g_toggleAnim[p][i])*toggleStep; if(fabsf(goal-g_toggleAnim[p][i])<0.002f) g_toggleAnim[p][i]=goal; }
     g_openAnim+=(target-g_openAnim)*((speed>1.0f)?1.0f:speed);
     ImGui::NewFrame();
