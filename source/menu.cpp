@@ -275,7 +275,6 @@ static void DrawRailIcon(ImDrawList* dl,int icon,ImVec2 center,float size,ImU32 
     }
 }
 static void DrawCard(ImDrawList* dl, ImVec2 p, ImVec2 sz, const char* title, int first, int count, int page) {
-    const ImU32 panel=C(17,12,27,232);
     dl->PushClipRect(p,ImVec2(p.x+sz.x,p.y+sz.y),true);
     dl->AddRectFilled(ImVec2(p.x+2,p.y+3),ImVec2(p.x+sz.x+2,p.y+sz.y+3),C(4,2,9,125),7.0f);
     dl->AddRectFilledMultiColor(p,ImVec2(p.x+sz.x,p.y+sz.y),C(20,14,31,238),C(20,14,31,238),C(45,13,75,242),C(45,13,75,242));
@@ -567,13 +566,13 @@ static const char* ThemeName() {
     return names[g_selectors[PAGE_SETTINGS][1]%4];
 }
 static const char* ItemHint(int page,int item) {
-    if(page==PAGE_SETTINGS&&item==1) return "Use L2/R2 to choose the HAVIK accent palette.";
-    if(page==PAGE_SETTINGS&&item==5) return "Use L2/R2 to change notification duration.";
-    if(page==PAGE_SETTINGS&&item==7) return "Use L2/R2 to adjust menu scale.";
-    if(item==7) return "Use L2/R2 to adjust this value.";
-    if(item==3||item==9) return "Use L2/R2 to cycle available choices.";
-    if(item==4||item==5||item==6||item==10||item==11) return "Press X to open this submenu.";
-    return "Press X to toggle. L3 adds or removes this option from favorites.";
+    if(page==PAGE_SETTINGS&&item==1) return "D-PAD LEFT/RIGHT  /  CHOOSE ACCENT";
+    if(page==PAGE_SETTINGS&&item==5) return "D-PAD LEFT/RIGHT  /  NOTIFICATION TIME";
+    if(page==PAGE_SETTINGS&&item==7) return "D-PAD LEFT/RIGHT  /  MENU SCALE";
+    if(item==7) return "D-PAD LEFT/RIGHT  /  ADJUST VALUE";
+    if(item==3||item==9) return "D-PAD LEFT/RIGHT  /  CYCLE CHOICES";
+    if(item==4||item==5||item==6||item==10||item==11) return "X  /  OPEN SUBMENU";
+    return "X  /  TOGGLE OPTION     L3  /  FAVORITE";
 }
 static void Adjust(int dir) {
     RecordRecent(g_page,g_sel);
