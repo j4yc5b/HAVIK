@@ -147,7 +147,7 @@ static void SaveConfig() {
     memcpy(cfg.lastSel, g_lastSel, sizeof(g_lastSel));
     cfg.page = g_page;
     cfg.profileSlot = g_configSlot;
-    char configPath[40]; snprintf(configPath,sizeof(configPath),"/data/HAVIK_%d.cfg",g_configSlot+1);
+    char configPath[64]; snprintf(configPath,sizeof(configPath),"/data/HAVIK/config/HAVIK_%d.cfg",g_configSlot+1);
     int fd = sceKernelOpen(configPath, 0x601, 0777);
     if (fd < 0) { OvNotify("Could not save HAVIK config"); return; }
     int written=0;
@@ -161,8 +161,14 @@ static void SaveConfig() {
 }
 static void LoadConfig(bool quiet=false) {
     HavikConfig cfg = {};
-    char configPath[40]; snprintf(configPath,sizeof(configPath),"/data/HAVIK_%d.cfg",g_configSlot+1);
+    char configPath[64]; snprintf(configPath,sizeof(configPath),"/data/HAVIK/config/HAVIK_%d.cfg",g_configSlot+1);
     int fd = sceKernelOpen(configPath, 0, 0);
+    if (fd < 0) {
+        char legacyPath[40];
+        snprintf(legacyPath, sizeof(legacyPath), "/data/HAVIK_%d.cfg", g_configSlot + 1);
+        fd = sceKernelOpen(legacyPath, 0, 0);
+        if (fd >= 0) OvLog("[STORAGE] loaded legacy config; next save will use /data/HAVIK/config");
+    }
     if (fd < 0) { if(!quiet) OvNotify("No saved HAVIK config found"); return; }
     const int n = (int)sceKernelRead(fd, &cfg, sizeof(cfg));
     sceKernelClose(fd);
