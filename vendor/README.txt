@@ -1,0 +1,1 @@
+Place the original uploaded archive here as vendor/VansOverlay-Plugin-Base.7z. The Actions workflow requires this exact path.
