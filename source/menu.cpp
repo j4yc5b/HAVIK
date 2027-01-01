@@ -32,9 +32,12 @@ static int g_selectors[PAGE_COUNT][12] = {};
 static bool g_open = false;
 static int g_page = PAGE_HOME;
 static int g_sel = 0;
+static int g_submenu = -1;
+static int g_subSel = 0;
 static float g_fps = 0.0f;
 static uint32_t g_prevButtons = 0;
 static uint64_t g_circleDownAt = 0;
+static bool g_circleTracking = false;
 static bool g_circleLongFired = false;
 static float g_openAnim = 0.0f;
 static char g_toast[160] = {};
@@ -89,10 +92,11 @@ static void DrawMenu(uint32_t w,uint32_t h) {
     const float mw=570.0f*scale, mh=548.0f*scale;
     const float x=(float)w-mw-42.0f;
     const float y=42.0f;
-    const float slide=(1.0f-g_openAnim)*22.0f;
+    const float eased=g_openAnim*g_openAnim*(3.0f-2.0f*g_openAnim);
+    const float slide=(1.0f-eased)*26.0f;
     ImGui::SetNextWindowPos(ImVec2(x+slide,y),ImGuiCond_Always);
     ImGui::SetNextWindowSize(ImVec2(mw,mh),ImGuiCond_Always);
-    ImGui::PushStyleVar(ImGuiStyleVar_Alpha,g_openAnim);
+    ImGui::PushStyleVar(ImGuiStyleVar_Alpha,1.0f);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,ImVec2(0,0));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding,11.0f);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize,1.0f);
@@ -128,17 +132,37 @@ static void DrawMenu(uint32_t w,uint32_t h) {
             dl->AddRectFilled(ImVec2(bx+5,ty+27),ImVec2(bx+tw-5,ty+29),C(190,88,255),2.0f);
         }
     }
-    // Two-column, four-card layout, matching the reference's compact control density.
+    // Main view uses four balanced cards; submenu view replaces the grid instead of stacking another input layer.
     const float contentX=p.x+61.0f, contentY=p.y+108.0f;
     const float gap=10.0f, colW=(mw-77.0f-gap)/2.0f, cardH=190.0f;
-    DrawCard(dl,ImVec2(contentX,contentY),ImVec2(colW,cardH),"GENERAL",0,3,g_page);
-    DrawCard(dl,ImVec2(contentX,contentY+cardH+9),ImVec2(colW,cardH),"PLAYER / SESSION",3,3,g_page);
-    DrawCard(dl,ImVec2(contentX+colW+gap,contentY),ImVec2(colW,cardH),"OPTIONS",6,3,g_page);
-    DrawCard(dl,ImVec2(contentX+colW+gap,contentY+cardH+9),ImVec2(colW,cardH),"TOOLS",9,3,g_page);
+    if(g_submenu<0) {
+        DrawCard(dl,ImVec2(contentX,contentY),ImVec2(colW,cardH),"GENERAL",0,3,g_page);
+        DrawCard(dl,ImVec2(contentX,contentY+cardH+9),ImVec2(colW,cardH),"PLAYER / SESSION",3,3,g_page);
+        DrawCard(dl,ImVec2(contentX+colW+gap,contentY),ImVec2(colW,cardH),"OPTIONS",6,3,g_page);
+        DrawCard(dl,ImVec2(contentX+colW+gap,contentY+cardH+9),ImVec2(colW,cardH),"TOOLS",9,3,g_page);
+    } else {
+        const ImVec2 a(contentX,contentY), b(p.x+mw-14,p.y+mh-42);
+        dl->AddRectFilled(a,b,C(22,16,36,245),10.0f);
+        dl->AddRect(a,b,C(154,76,214,210),10.0f);
+        dl->AddRectFilled(a,ImVec2(b.x,a.y+42),C(54,27,79,245),10.0f);
+        dl->AddRectFilled(ImVec2(a.x,a.y+34),ImVec2(b.x,a.y+42),C(54,27,79,245));
+        dl->AddText(ImVec2(a.x+16,a.y+13),C(238,219,255),kLabels[g_page][g_submenu]);
+        const char* subRows[6]={"Overview","Enable feature","Configure options","Display settings","Advanced options","Reset section"};
+        for(int n=0;n<6;n++) {
+            const float yy=a.y+55+n*49.0f;
+            if(n==g_subSel) {
+                dl->AddRectFilled(ImVec2(a.x+10,yy),ImVec2(b.x-10,yy+39),C(103,42,158,235),7.0f);
+                dl->AddRectFilled(ImVec2(a.x+10,yy+5),ImVec2(a.x+13,yy+34),C(220,173,255),2.0f);
+            }
+            dl->AddText(ImVec2(a.x+24,yy+11),n==g_subSel?C(255,255,255):C(207,197,219),subRows[n]);
+            dl->AddText(ImVec2(b.x-32,yy+11),C(183,140,220),">");
+        }
+        dl->AddText(ImVec2(a.x+14,b.y-25),C(172,153,190),"CIRCLE  BACK     |     X  SELECT");
+    }
     // Footer and status.
     dl->AddLine(ImVec2(contentX,p.y+mh-31),ImVec2(p.x+mw-13,p.y+mh-31),C(104,58,132,160));
     char status[80]; snprintf(status,sizeof(status),"HAVIK  |  %.0f FPS  |  L1/R1 CATEGORY  -  X SELECT",g_fps);
-    dl->AddText(ImVec2(contentX,p.y+mh-22),C(161,148,174),status);
+    dl->AddText(ImVec2(contentX,p.y+mh-22),C(161,148,174),g_submenu>=0?"HAVIK  |  SUBMENU  |  CIRCLE BACK":status);
     ImGui::End();
     ImGui::PopStyleColor();
     ImGui::PopStyleVar(4);
@@ -146,10 +170,11 @@ static void DrawMenu(uint32_t w,uint32_t h) {
 static void DrawToast(uint32_t w) {
     LockToast();
     char msg[160]; strncpy(msg,g_toast,sizeof(msg)-1); msg[sizeof(msg)-1]=0;
-    const uint64_t at=g_toastAt;
+    uint64_t at=g_toastAt;
+    const uint64_t now=sceKernelGetProcessTime();
+    if(msg[0] && !at) { g_toastAt=now; at=now; }
     UnlockToast();
     if(!msg[0] || !at) return;
-    const uint64_t now=sceKernelGetProcessTime();
     const float age=(float)(now-at)/1000000.0f;
     if(age>3.2f) return;
     float a=1.0f;
@@ -202,7 +227,7 @@ void Notify(const char* msg) {
     if(!msg) return;
     LockToast();
     strncpy(g_toast,msg,sizeof(g_toast)-1); g_toast[sizeof(g_toast)-1]=0;
-    g_toastAt=sceKernelGetProcessTime();
+    g_toastAt=0;
     UnlockToast();
 }
 uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t) {
@@ -212,7 +237,7 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t) {
     if(!g_open) {
         const uint32_t combo=OV_BTN_R1|OV_BTN_R3;
         if((buttons&combo)==combo && (prev&combo)!=combo) {
-            g_open=true; g_sel=0; g_circleDownAt=0; g_circleLongFired=false;
+            g_open=true; g_sel=0; g_submenu=-1; g_subSel=0; g_circleDownAt=0; g_circleTracking=false; g_circleLongFired=false;
             OvNotify("Menu opened");
             OvLog("[HAVIK] menu opened (R1 + R3)");
             return 0xFFFFFFFFu;
@@ -220,17 +245,29 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t) {
         return 0;
     }
     if(buttons&OV_BTN_CIRCLE) {
-        if(!g_circleDownAt) { g_circleDownAt=sceKernelGetProcessTime(); g_circleLongFired=false; }
+        if(!g_circleTracking) { g_circleTracking=true; g_circleDownAt=sceKernelGetProcessTime(); g_circleLongFired=false; }
         if(!g_circleLongFired && sceKernelGetProcessTime()-g_circleDownAt>=550000) {
-            g_open=false; g_circleLongFired=true; g_circleDownAt=0;
-            OvNotify("Menu closed");
+            g_open=false; g_submenu=-1; g_circleLongFired=true;
+            OvNotify("HAVIK closed");
             OvLog("[HAVIK] menu closed (Circle hold)");
         }
         return 0xFFFFFFFFu;
     }
-    if(g_circleDownAt) {
-        if(!g_circleLongFired) { g_sel=0; OvNotify("Back"); }
-        g_circleDownAt=0; g_circleLongFired=false;
+    if(g_circleTracking && !(buttons&OV_BTN_CIRCLE)) {
+        if(!g_circleLongFired && g_open) {
+            if(g_submenu>=0) { g_submenu=-1; g_subSel=0; OvNotify("Returned to previous menu"); }
+            else { g_open=false; OvNotify("HAVIK closed"); }
+        }
+        g_circleTracking=false; g_circleDownAt=0; g_circleLongFired=false;
+        return 0xFFFFFFFFu;
+    }
+    if(!g_open) return 0xFFFFFFFFu;
+    if(g_submenu>=0) {
+        if(pressed&OV_BTN_DOWN) g_subSel=(g_subSel+1)%6;
+        else if(pressed&OV_BTN_UP) g_subSel=(g_subSel+5)%6;
+        else if(pressed&(OV_BTN_CROSS|OV_BTN_LEFT|OV_BTN_RIGHT)) {
+            OvNotify("This menu option is not connected yet");
+        }
         return 0xFFFFFFFFu;
     }
     if(pressed&OV_BTN_L1) { g_page=(g_page+PAGE_COUNT-1)%PAGE_COUNT; g_sel=0; OvNotify(kPages[g_page]); }
@@ -239,7 +276,11 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t) {
     else if(pressed&OV_BTN_UP) { g_sel=(g_sel+11)%12; }
     else if(pressed&OV_BTN_LEFT) { Adjust(-1); }
     else if(pressed&OV_BTN_RIGHT) { Adjust(+1); }
-    else if(pressed&OV_BTN_CROSS) { Adjust(+1); }
+    else if(pressed&OV_BTN_CROSS) {
+        if(g_sel==4 || g_sel==5 || g_sel==6 || g_sel==10 || g_sel==11) {
+            g_submenu=g_sel; g_subSel=0; OvNotify("Opened submenu");
+        } else Adjust(+1);
+    }
     return 0xFFFFFFFFu;
 }
 ImDrawData* Frame(uint32_t w,uint32_t h) {
