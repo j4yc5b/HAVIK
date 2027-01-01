@@ -8,6 +8,33 @@
 #include <stdlib.h>
 
 static int g_logFd = -2;
+static bool EnsureDirectory(const char* path) {
+    if (sceKernelMkdir(path, 0777) == 0) return true;
+    OrbisKernelStat st = {};
+    return sceKernelStat(path, &st) == 0;
+}
+void OvInitStorage() {
+    static const char* const dirs[] = {
+        "/data/HAVIK",
+        "/data/HAVIK/config",
+        "/data/HAVIK/logs",
+        "/data/HAVIK/scripts",
+        "/data/HAVIK/lua",
+        "/data/HAVIK/favorites",
+        "/data/HAVIK/vehicles",
+        "/data/HAVIK/cache"
+    };
+    bool ok = true;
+    for (size_t i = 0; i < sizeof(dirs) / sizeof(dirs[0]); ++i) {
+        if (!EnsureDirectory(dirs[i])) {
+            ok = false;
+            sceKernelDebugOutText(0, "[HAVIK] directory creation failed: %s\\n", dirs[i]);
+        }
+    }
+    if (ok) OvLog("[STORAGE] HAVIK folder structure ready");
+    else OvLog("[STORAGE] one or more directories could not be verified");
+}
+
 static volatile int g_logLock = 0;
 static void LogLock() { while (__sync_lock_test_and_set(&g_logLock, 1)) sceKernelUsleep(100); }
 static void LogUnlock() { __sync_lock_release(&g_logLock); }
