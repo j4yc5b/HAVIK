@@ -81,7 +81,7 @@ int OvPatchImports(void** chain,void* const* real,void* const* hook,int n,int* p
     const int f=kClusterFn[k];if(!real[f]||(perFn&&perFn[f]>0))continue;uint64_t* slot=(uint64_t*)((uintptr_t)flipSlot+kClusterOff[k]);
     const uint64_t cur=__atomic_load_n(slot,__ATOMIC_ACQUIRE);if(cur==(uint64_t)hook[f]){g_slot[f]=slot;continue;}
     uint64_t target;if(cur==(uint64_t)real[f])target=cur;else if(ForeignSafe(cur,real,hook,n,f))target=cur;else{OvLog("[HOOK] cluster fn %d slot %p skipped",f,slot);continue;}
-    uint64_t page=(uint64_t)slot&~0x3FFFULL;sceKernelMprotect((void*)page,0x4000,ORBIS_KERNEL_PROT_CPU_READ|ORBIS_KERNEL_PROT_WRITE);
+    uint64_t page=(uint64_t)slot&~0x3FFFULL;sceKernelMprotect((void*)page,0x4000,ORBIS_KERNEL_PROT_CPU_READ|ORBIS_KERNEL_PROT_CPU_WRITE);
     if(__atomic_load_n(slot,__ATOMIC_ACQUIRE)!=cur)continue;__atomic_store_n(&chain[f],(void*)target,__ATOMIC_RELEASE);__atomic_store_n(slot,(uint64_t)hook[f],__ATOMIC_RELEASE);
     g_slot[f]=slot;if(perFn)++perFn[f];++patched;
    }else OvLog("[HOOK] cluster thunk slot %p unrecognized; skipped",(void*)((uintptr_t)flipSlot+0x58));
