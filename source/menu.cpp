@@ -256,8 +256,8 @@ static void DrawCard(ImDrawList* dl, ImVec2 p, ImVec2 sz, const char* title, int
         const bool selected=(idx==g_sel);
         const ImVec2 rowA(p.x+7,y), rowB(p.x+sz.x-7,y+26.0f);
         if(selected) {
-            dl->AddRectFilled(rowA,rowB,C(102,37,155,226),4.0f);
-            dl->AddRect(rowA,rowB,C(190,118,239,170),4.0f,0,1.0f);
+            dl->AddRectFilled(rowA,rowB,Accent(226),4.0f);
+            dl->AddRect(rowA,rowB,Accent(170),4.0f,0,1.0f);
             dl->AddRectFilled(ImVec2(rowA.x,rowA.y+5),ImVec2(rowA.x+2.5f,rowB.y-5),C(221,171,255),2.0f);
         } else if((i&1)==0) {
             dl->AddRectFilled(rowA,rowB,C(31,19,45,95),4.0f);
@@ -270,6 +270,7 @@ static void DrawCard(ImDrawList* dl, ImVec2 p, ImVec2 sz, const char* title, int
         if((int)strlen(compact)>maxChars) compact[maxChars-1]=0;
         const ImU32 textColor=selected?C(255,255,255):C(213,204,224);
         dl->AddText(ImVec2(p.x+14,y+7),textColor,compact);
+        if(g_favorites[page][idx]) dl->AddText(ImVec2(p.x+sz.x-42,y+7),Accent(),"*");
         const float right=p.x+sz.x-13.0f;
         if(idx==7) {
             char value[12];
@@ -280,6 +281,10 @@ static void DrawCard(ImDrawList* dl, ImVec2 p, ImVec2 sz, const char* title, int
             const float bx=right-barW, by=y+21.0f;
             dl->AddRectFilled(ImVec2(bx,by),ImVec2(right,by+2),C(74,56,88),1.0f);
             dl->AddRectFilled(ImVec2(bx,by),ImVec2(bx+barW*g_sliders[page][idx],by+2),C(190,93,255),1.0f);
+        } else if(page==PAGE_SETTINGS && idx==1) {
+            const char* val=ThemeName(); const ImVec2 ts=ImGui::CalcTextSize(val);
+            dl->AddRectFilled(ImVec2(right-ts.x-14,y+5),ImVec2(right+3,y+21),Accent(190),4.0f);
+            dl->AddText(ImVec2(right-ts.x-7,y+7),C(255,245,255),val);
         } else if(idx==6 || idx==11) {
             const char* action=(idx==6)?"OPEN":"EDIT";
             const ImVec2 ts=ImGui::CalcTextSize(action);
@@ -361,8 +366,8 @@ static void DrawMenu(uint32_t w,uint32_t h) {
         const float bx=contentX+i*tabW;
         const ImVec2 ts=ImGui::CalcTextSize(kTabLabels[i]);
         if(i==g_page) {
-            dl->AddRectFilled(ImVec2(bx+2,tabY+1),ImVec2(bx+tabW-2,tabY+23),C(91,37,133,225),4.0f);
-            dl->AddRectFilled(ImVec2(bx+7,tabY+23),ImVec2(bx+tabW-7,tabY+25),C(206,119,255),1.0f);
+            dl->AddRectFilled(ImVec2(bx+2,tabY+1),ImVec2(bx+tabW-2,tabY+23),Accent(225),4.0f);
+            dl->AddRectFilled(ImVec2(bx+7,tabY+23),ImVec2(bx+tabW-7,tabY+25),Accent(),1.0f);
         }
         dl->AddText(ImVec2(bx+(tabW-ts.x)*0.5f,tabY+7),i==g_page?C(255,255,255):C(164,151,181),kTabLabels[i]);
     }
@@ -370,6 +375,7 @@ static void DrawMenu(uint32_t w,uint32_t h) {
     dl->AddText(ImVec2(contentX+3,subY+2),C(219,194,241),"OVERVIEW");
     dl->AddText(ImVec2(contentX+92,subY+2),C(154,137,174),"OPTIONS");
     dl->AddText(ImVec2(contentX+166,subY+2),C(154,137,174),"TOOLS");
+    if(g_viewMode==0 && g_submenu<0) dl->AddText(ImVec2(contentX+235,subY+2),C(172,150,194),ItemHint(g_page,g_sel));
     dl->AddLine(ImVec2(contentX,subY+20),ImVec2(p.x+actualW-12,subY+20),C(108,61,137,170),1.0f);
     const float contentY=p.y+101.0f;
     const int columns=(g_page==PAGE_ONLINE||g_page==PAGE_WEAPON||g_page==PAGE_WORLD)?2:3;
@@ -395,6 +401,18 @@ static void DrawMenu(uint32_t w,uint32_t h) {
         DrawViewList(dl,contentX,contentY,contentW,cardsAreaH);
     }
     if(g_searchKeyboard) DrawKeyboard(dl,contentX,contentY,contentW);
+    if(g_submenu>=0) {
+        const float sw=260.0f, sh=218.0f, sx=contentX+(contentW-sw)*0.5f, sy=contentY+(cardsAreaH-sh)*0.5f;
+        const char* actions[6]={"SAVE CONFIGURATION","LOAD CONFIGURATION","RESET THIS CATEGORY","RESET ALL PREFERENCES","CHANGE ACCENT COLOR","INCREASE MENU SCALE"};
+        dl->AddRectFilled(ImVec2(sx,sy),ImVec2(sx+sw,sy+sh),C(12,8,20,250),8.0f);
+        dl->AddRect(ImVec2(sx,sy),ImVec2(sx+sw,sy+sh),Accent(),8.0f,0,1.2f);
+        dl->AddText(ImVec2(sx+13,sy+11),C(245,232,255),kLabels[g_page][g_submenu]);
+        for(int i=0;i<6;i++) {
+            const float ry=sy+42+i*27.0f;
+            if(i==g_subSel) dl->AddRectFilled(ImVec2(sx+8,ry),ImVec2(sx+sw-8,ry+23),Accent(210),4.0f);
+            dl->AddText(ImVec2(sx+16,ry+5),i==g_subSel?C(255,255,255):C(205,190,218),actions[i]);
+        }
+    }
     if(g_pageAnim<0.98f) {
         const int fade=(int)((1.0f-g_pageAnim)*150.0f);
         dl->AddRectFilled(ImVec2(contentX,contentY),ImVec2(contentX+contentW,contentY+cardsAreaH),C(10,7,16,fade));
@@ -456,9 +474,41 @@ static void DrawToast(uint32_t w) {
     dl->AddRectFilled(ImVec2(x+9,y+height-5),ImVec2(x+width-9,y+height-3),C(72,52,88,alpha),1.0f);
     dl->AddRectFilled(ImVec2(x+9,y+height-5),ImVec2(x+9+(width-18)*(1.0f-age/3.2f),y+height-3),C(183,90,247,alpha),1.0f);
 }
+static void ResetPage(int page) {
+    if(page<0||page>=PAGE_COUNT) return;
+    for(int i=0;i<12;i++) { g_values[page][i]=false; g_toggleAnim[page][i]=0.0f; g_sliders[page][i]=0.5f; g_selectors[page][i]=0; }
+    g_values[page][1]=true; g_values[page][4]=true; g_lastSel[page]=0;
+    OvNotify("%s settings reset",kPages[page]);
+}
+static void ResetAll() {
+    for(int p=0;p<PAGE_COUNT;p++) ResetPage(p);
+    memset(g_favorites,0,sizeof(g_favorites));
+    memset(g_recentPage,0,sizeof(g_recentPage)); memset(g_recentItem,0,sizeof(g_recentItem)); g_recentCount=0;
+    g_page=PAGE_HOME; g_sel=0; g_viewMode=0; g_search[0]=0; SyncRailToPage();
+    OvNotify("HAVIK preferences reset");
+}
+static ImU32 Accent(int alpha=255) {
+    const int theme=g_selectors[PAGE_SETTINGS][1]%4;
+    if(theme==1) return C(92,153,255,alpha);
+    if(theme==2) return C(245,83,111,alpha);
+    if(theme==3) return C(74,211,180,alpha);
+    return C(202,112,255,alpha);
+}
+static const char* ThemeName() {
+    static const char* names[4]={"Violet","Blue","Crimson","Teal"};
+    return names[g_selectors[PAGE_SETTINGS][1]%4];
+}
+static const char* ItemHint(int page,int item) {
+    if(item==7) return "Use L2/R2 to adjust this value.";
+    if(item==3||item==9) return "Use L2/R2 to cycle available choices.";
+    if(item==4||item==5||item==6||item==10||item==11) return "Press X to open this submenu.";
+    if(page==PAGE_SETTINGS&&item==1) return "Choose the HAVIK accent palette.";
+    return "Press X to toggle. L3 adds or removes this option from favorites.";
+}
 static void Adjust(int dir) {
     RecordRecent(g_page,g_sel);
     const int i=g_sel, p=g_page;
+    if(p==PAGE_SETTINGS && i==1) { g_selectors[p][i]=(g_selectors[p][i]+dir+4)%4; OvNotify("Accent: %s",ThemeName()); return; }
     if(i==7) {
         g_sliders[p][i]+=0.05f*(float)dir;
         if(g_sliders[p][i]<0.0f)g_sliders[p][i]=0.0f;
@@ -582,7 +632,15 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t) {
     if(g_submenu>=0) {
         if(nav&OV_BTN_DOWN) g_subSel=(g_subSel+1)%6;
         else if(nav&OV_BTN_UP) g_subSel=(g_subSel+5)%6;
-        else if(pressed&OV_BTN_CROSS) OvNotify("This submenu entry is not connected yet");
+        else if(pressed&OV_BTN_CROSS) {
+            if(g_subSel==0) SaveConfig();
+            else if(g_subSel==1) LoadConfig();
+            else if(g_subSel==2) ResetPage(g_page);
+            else if(g_subSel==3) ResetAll();
+            else if(g_subSel==4) { g_selectors[PAGE_SETTINGS][1]=(g_selectors[PAGE_SETTINGS][1]+1)%4; OvNotify("Accent: %s",ThemeName()); }
+            else if(g_subSel==5) { g_sliders[PAGE_SETTINGS][7]+=0.05f; if(g_sliders[PAGE_SETTINGS][7]>1.0f) g_sliders[PAGE_SETTINGS][7]=1.0f; OvNotify("Menu scale: %d%%",(int)((0.85f+g_sliders[PAGE_SETTINGS][7]*0.30f)*100)); }
+            g_submenu=-1; g_pageAnim=0.0f;
+        }
         return 0xFFFFFFFFu;
     }
     // Triangle changes focus between the 13-button rail and the content grid.
