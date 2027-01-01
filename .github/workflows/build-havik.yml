@@ -4,48 +4,40 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - "vendor/HAVIK-Renderer-Source.7z"
+      - "build_linux.sh"
+      - "exports.map"
+      - "source/**"
+      - "shaders/**"
+      - "third_party/**"
       - ".github/workflows/build-havik.yml"
 
 permissions:
   contents: write
 
 jobs:
-  inspect-source:
-    if: github.event_name == 'push'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - name: Extract and inspect renderer UI/input source
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y p7zip-full
-          mkdir -p vendor/extracted
-          7z x vendor/HAVIK-Renderer-Source.7z -ovendor/extracted -y >/dev/null
-          BUILD_SCRIPT="$(find vendor/extracted -type f -name build_linux.sh -print -quit)"
-          PROJECT_DIR="$(dirname "$BUILD_SCRIPT")"
-          for file in source/main.cpp source/menu.cpp source/ov.h source/ov_pad.h source/ov_hooks.cpp source/ov_platform.cpp; do
-            if [ -f "$PROJECT_DIR/$file" ]; then
-              echo "::group::SOURCE $file"
-              sed -n '1,260p' "$PROJECT_DIR/$file"
-              echo "::endgroup::"
-            fi
-          done
-
   build-havik:
-    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
 
-      - name: Verify HAVIK source archive
+      - name: Validate extracted project layout
         run: |
-          test -s vendor/HAVIK-Renderer-Source.7z
+          set -euo pipefail
+          test -s build_linux.sh
+          test -s exports.map
+          test -s source/main.cpp
+          test -s source/menu.cpp
+          test -s source/ov_gnm.cpp
+          test -s source/ov_hooks.cpp
+          test -s third_party/imgui/imgui.cpp
+          test -s third_party/opengnm/src/driver_orbis.c
+          test -s third_party/fonts/NotoSans-Regular.ttf
+          echo "Root project layout validated."
 
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang lld llvm make p7zip-full
+          sudo apt-get install -y clang lld llvm make
 
       - name: Install OpenOrbis toolchain
         run: |
@@ -58,45 +50,32 @@ jobs:
           make -C GoldHEN-SDK
           echo "GOLDHEN_SDK=$PWD/GoldHEN-SDK" >> "$GITHUB_ENV"
 
-      - name: Extract and validate renderer source
-        run: |
-          mkdir -p vendor/extracted
-          7z x vendor/HAVIK-Renderer-Source.7z -ovendor/extracted -y
-          BUILD_SCRIPT="$(find vendor/extracted -type f -name build_linux.sh -print -quit)"
-          test -n "$BUILD_SCRIPT"
-          PROJECT_DIR="$(dirname "$BUILD_SCRIPT")"
-          echo "HAVIK_BUILD_DIR=$PWD/$PROJECT_DIR" >> "$GITHUB_ENV"
-          test -s "$PROJECT_DIR/source/main.cpp"
-          test -s "$PROJECT_DIR/source/menu.cpp"
-          test -s "$PROJECT_DIR/source/ov_gnm.cpp"
-          test -s "$PROJECT_DIR/source/ov_hooks.cpp"
-          test -s "$PROJECT_DIR/third_party/imgui/imgui.cpp"
-          test -s "$PROJECT_DIR/third_party/opengnm/src/driver_orbis.c"
-          echo "Validated renderer foundation."
-
       - name: Build plugin
         run: |
-          cd "$HAVIK_BUILD_DIR"
+          set -euo pipefail
           chmod +x build_linux.sh
           ./build_linux.sh
           test -s build/VansOverlay-Plugin-Base.sprx
           cp build/VansOverlay-Plugin-Base.sprx build/HAVIK.sprx
-          cmp build/VansOverlay-Plugin-Base.sprx build/HAVIK.sprx
+          test -s build/HAVIK.sprx
+          sha256sum build/HAVIK.sprx
           ls -lh build/HAVIK.sprx
 
       - name: Upload HAVIK SPRX
         uses: actions/upload-artifact@v6
         with:
           name: HAVIK-SPRX
-          path: ${{ env.HAVIK_BUILD_DIR }}/build/HAVIK.sprx
+          path: build/HAVIK.sprx
           if-no-files-found: error
 
       - name: Publish HAVIK test release
+        if: github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
           TAG="havik-${GITHUB_RUN_NUMBER}-${GITHUB_SHA:0:7}"
-          gh release create "$TAG" "$HAVIK_BUILD_DIR/build/HAVIK.sprx" \
+          gh release create "$TAG" build/HAVIK.sprx \
             --title "HAVIK SPRX build ${GITHUB_RUN_NUMBER}" \
-            --notes "HAVIK-branded filename built from the retained third-party renderer baseline. This build still contains the baseline menu; the redesigned HAVIK interface is a separate implementation step. Binary is not modified by the filename copy. Runtime testing is required." \
+            --notes "Built from the extracted root project layout. This is still the retained VansOverlay renderer/menu baseline with a HAVIK filename; it is not the redesigned HAVIK UI. Runtime testing on PS4 Pro is required." \
             --prerelease
