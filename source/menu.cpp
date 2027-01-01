@@ -59,6 +59,8 @@ static uint32_t g_prevButtons = 0;
 static uint64_t g_circleDownAt = 0;
 static bool g_circleTracking = false;
 static bool g_circleLongFired = false;
+static uint32_t g_releaseGate = 0;
+static int g_subLastSel[12] = {};
 static float g_openAnim = 0.0f;
 static char g_toast[160] = {};
 static uint64_t g_toastAt = 0;
@@ -277,7 +279,7 @@ static void DrawKeyboard(ImDrawList* dl, float x, float y, float w) {
         else strcpy(label,"OK");
         dl->AddText(ImVec2(kx+5,ky+5),i==g_keyboardSel?C(255,255,255):C(205,190,218),label);
     }
-    dl->AddText(ImVec2(px+12,py+180),C(166,148,187),"D-PAD MOVE   X TYPE   TRIANGLE DELETE   SQUARE DONE");
+    dl->AddText(ImVec2(px+12,py+180),C(166,148,187),"D-PAD MOVE   X TYPE   SQUARE DONE");
 }
 
 
@@ -560,10 +562,15 @@ static void DrawSubmenu(ImDrawList* dl, const ImVec2& menuPos, float menuW, floa
             dl->AddRectFilled(ra,rb,C(88,43,126,(int)(210*g_subAnim)),3.5f*scale);
             dl->AddRect(ra,rb,C(184,126,226,(int)(150*g_subAnim)),3.5f*scale,0,0.8f*scale);
         }
-        const char* rowLabel = (drawPage==6 && i==4) ? "Money amount" : kSubLabels[i];
+        const char* rowLabel = (drawPage==6 && i==4) ? "Money amount" :
+            (drawPage==11 && i==0) ? "Remember submenu selection" : kSubLabels[i];
         dl->AddText(ImVec2(px+14.0f*scale,ry+7.0f*scale),
             C(i==g_subSel?255:213,i==g_subSel?250:205,i==g_subSel?255:222,alpha),rowLabel);
-        if(drawPage==6 && i==4) {
+        if(drawPage==11 && i==0) {
+            const char* state=g_values[PAGE_SETTINGS][4]?"ON":"OFF";
+            const ImVec2 stateSize=ImGui::CalcTextSize(state);
+            dl->AddText(ImVec2(px+panelW-stateSize.x-14.0f*scale,ry+7.0f*scale),C(220,180,255,alpha),state);
+        } else if(drawPage==6 && i==4) {
             const ImVec2 valueSize=ImGui::CalcTextSize(g_moneyAmount);
             dl->AddText(ImVec2(px+panelW-valueSize.x-13.0f*scale,ry+7.0f*scale),
                 C(220,180,255,alpha),g_moneyAmount);
@@ -586,7 +593,7 @@ static void DrawSubmenu(ImDrawList* dl, const ImVec2& menuPos, float menuW, floa
             }
         }
     }
-    const char* hint="X TOGGLE   LEFT/RIGHT ADJUST";
+    const char* hint=(drawPage==11 && g_subSel==0)?"X TOGGLE   REMEMBER SELECTION":"X TOGGLE   LEFT/RIGHT ADJUST";
     const ImVec2 hs=ImGui::CalcTextSize(hint);
     dl->AddText(ImVec2(px+(panelW-hs.x*scale)*0.5f,py+panelH-17.0f*scale),
         C(163,146,181,(int)(alpha*0.9f)),hint);
@@ -820,7 +827,7 @@ void Init() {
     OvLog("[HAVIK] UI context ready");
     ResolveNativeIme();
 }
-bool IsOpen(){return g_open;}
+bool IsOpen(){return g_open || g_openAnim>0.01f || g_imeActive;}
 void SetFps(float fps){g_fps=fps;}
 void Notify(const char* msg) {
     if(!msg) return;
@@ -845,6 +852,11 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t,bool touchActive,uint16_t touchX
     }
 
     if(!g_open) {
+        if(g_openAnim>0.01f) return 0xFFFFFFFFu;
+        if(g_releaseGate) {
+            g_releaseGate &= buttons;
+            if(g_releaseGate) return 0xFFFFFFFFu;
+        }
         const uint32_t combo=OV_BTN_DOWN|OV_BTN_CROSS;
         if((buttons&combo)==combo && (prev&combo)!=combo) {
             g_open=true;
@@ -870,6 +882,9 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t,bool touchActive,uint16_t touchX
         }
         if(!g_circleLongFired && sceKernelGetProcessTime()-g_circleDownAt>=550000) {
             g_open=false;
+            g_releaseGate |= buttons;
+            g_circleTracking=false;
+            g_circleDownAt=0;
             g_circleLongFired=true;
             g_dragTouching=false;
             OvNotify("HAVIK closed");
@@ -880,11 +895,13 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t,bool touchActive,uint16_t touchX
     if(g_circleTracking) {
         if(!g_circleLongFired) {
             if(g_submenu>=0) {
+                if(g_submenu<12) g_subLastSel[g_submenu]=g_subSel;
                 g_submenu=-1;
                 OvNotify("Back");
                 OvLog("[HAVIK] submenu closed (Circle tap)");
             } else {
                 g_open=false;
+                g_releaseGate |= buttons;
                 OvNotify("HAVIK closed");
                 OvLog("[HAVIK] menu closed (Circle tap)");
             }
@@ -951,6 +968,7 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t,bool touchActive,uint16_t touchX
         }
         if(nav&OV_BTN_DOWN) g_subSel=(g_subSel+1)%kSubItemCount;
         else if(nav&OV_BTN_UP) g_subSel=(g_subSel+kSubItemCount-1)%kSubItemCount;
+        if(g_submenu>=0 && g_submenu<12 && g_values[PAGE_SETTINGS][4]) g_subLastSel[g_submenu]=g_subSel;
         if(nav&OV_BTN_LEFT) {
             if(g_subSel==3||g_subSel==5) { float& v=g_subSliders[g_submenu][g_subSel]; v=fmaxf(0.0f,v-0.05f); }
         } else if(nav&OV_BTN_RIGHT) {
@@ -961,7 +979,12 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t,bool touchActive,uint16_t touchX
                 OpenAmountKeyboard();
                 return 0xFFFFFFFFu;
             }
-            if(g_subSel!=3&&g_subSel!=5) g_subValues[g_submenu][g_subSel]=!g_subValues[g_submenu][g_subSel];
+            if(g_submenu==11 && g_subSel==0) {
+                g_values[PAGE_SETTINGS][4]=!g_values[PAGE_SETTINGS][4];
+                if(!g_values[PAGE_SETTINGS][4]) memset(g_subLastSel,0,sizeof(g_subLastSel));
+                OvNotify("Remember submenu selection: %s",g_values[PAGE_SETTINGS][4]?"ON":"OFF");
+                SaveConfig();
+            } else if(g_subSel!=3&&g_subSel!=5) g_subValues[g_submenu][g_subSel]=!g_subValues[g_submenu][g_subSel];
         }
     } else {
         if(nav&OV_BTN_DOWN) g_sel=(g_sel+1)%12;
@@ -969,7 +992,7 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t,bool touchActive,uint16_t touchX
         if(pressed&OV_BTN_CROSS) {
             g_submenu=g_sel;
             g_submenuDraw=g_sel;
-            g_subSel=0;
+            g_subSel=(g_values[PAGE_SETTINGS][4] && g_sel<12)?g_subLastSel[g_sel]:0;
             g_subAnim=0.0f;
             OvNotify("%s opened",kVisualCategories[g_submenu]);
         }
@@ -1003,6 +1026,7 @@ ImDrawData* Frame(uint32_t w,uint32_t h) {
         if(fabsf(g_subSliders[p][i]-g_subSliderAnim[p][i])<0.002f) g_subSliderAnim[p][i]=g_subSliders[p][i];
     }
     g_openAnim+=(target-g_openAnim)*(g_values[PAGE_SETTINGS][10]?1.0f:((speed>1.0f)?1.0f:speed));
+    if(!g_open && g_openAnim<0.01f) g_openAnim=0.0f;
     ImGui::NewFrame();
     if(g_openAnim>0.01f) DrawMenu(w,h);
     DrawToast(w);
