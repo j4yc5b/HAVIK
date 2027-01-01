@@ -5,12 +5,15 @@
 #include <orbis/libkernel.h>
 #include <string.h>
 #include <stdio.h>
+#include <stddef.h>
 #include "../third_party/imgui/imgui.h"
 
 // ScePadData / OrbisPadData: buttons first, then left stick x,y, right stick x,y, analog l2, r2.
 struct PadTouch { uint16_t x, y; uint8_t finger; uint8_t pad[3]; };
 struct PadTouchData { uint8_t fingers; uint8_t pad1[3]; uint32_t pad2; PadTouch touch[2]; };
 struct PadData { uint32_t buttons; uint8_t lx, ly, rx, ry; uint8_t l2, r2; uint8_t padding[2]; float orientation[4]; float acceleration[3]; float angularVelocity[3]; PadTouchData touch; uint8_t connected; uint8_t alignPad[3]; uint64_t timestamp; uint8_t ext[16]; uint8_t connectedCount; uint8_t reserved[2]; uint8_t deviceUniqueDataLen; uint8_t deviceUniqueData[12]; };
+static_assert(sizeof(PadData) == 120, "Unexpected PS4 pad data size");
+static_assert(offsetof(PadData, touch) == 52, "Unexpected PS4 touch data offset");
 
 namespace {
 
