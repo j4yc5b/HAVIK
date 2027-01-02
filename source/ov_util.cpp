@@ -6,12 +6,21 @@
 #include <stdarg.h>
 #include <string.h>
 #include <stdlib.h>
+#include <sys/stat.h>
 
 static int g_logFd = -2;
-static bool EnsureDirectory(const char* path) {
-    if (sceKernelMkdir(path, 0777) == 0) return true;
+static bool IsDirectory(const char* path) {
     OrbisKernelStat st = {};
-    return sceKernelStat(path, &st) == 0;
+    if (sceKernelStat(path, &st) != 0) return false;
+    return S_ISDIR(st.st_mode);
+}
+static bool EnsureDirectory(const char* path) {
+    // Preserve existing user data: accept an existing directory without
+    // clearing, recreating, or changing anything inside it.
+    if (IsDirectory(path)) return true;
+    if (sceKernelMkdir(path, 0777) == 0) return true;
+    // Another startup path may have created it between stat() and mkdir().
+    return IsDirectory(path);
 }
 void OvInitStorage() {
     static const char* const dirs[] = {
