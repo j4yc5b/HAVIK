@@ -837,6 +837,19 @@ void Init() {
         const int notifyResult=sceKernelSendNotificationRequest(0,&request,sizeof(request),0);
         OvLog("[SOLACE] PS4 launch notification result: %d (remote icon URI submitted; local copy: %s)",
               notifyResult,localIconCopyReady?"verified":"failed");
+
+        // Send the controller hint as a second notification using the same
+        // hosted Solace icon, after the startup notification has been queued.
+        sceKernelUsleep(500000);
+        OrbisNotificationRequest hintRequest = {};
+        hintRequest.type = NotificationRequest;
+        hintRequest.targetId = -1;
+        hintRequest.useIconImageUri = 1;
+        strncpy(hintRequest.message,"R3 + R1 to open",sizeof(hintRequest.message)-1);
+        strncpy(hintRequest.iconUri,iconUri,sizeof(hintRequest.iconUri)-1);
+        const int hintNotifyResult=sceKernelSendNotificationRequest(0,&hintRequest,sizeof(hintRequest),0);
+        OvLog("[SOLACE] controller hint notification result: %d",hintNotifyResult);
+
         launchNotificationSent=true;
     }
     OvLog("[SOLACE] UI context ready");
