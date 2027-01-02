@@ -201,12 +201,12 @@ static float g_openAnim = 0.0f;
 // Smooth selection highlight position; kept independent from input and rendering setup.
 static float g_selectionVisual = 3.0f;
 static int g_selectionTarget = 3;
-static char g_toasts[3][160] = {};
-static uint64_t g_toastTimes[3] = {};
+static char g_toasts[5][160] = {};
+static uint64_t g_toastTimes[5] = {};
 static uint64_t g_toastForcedFadeAt = 0;
 static int g_toastCount = 0;
-static float g_toastYVisual[3] = {};
-static bool g_toastYInitialized[3] = {};
+static float g_toastYVisual[5] = {};
+static bool g_toastYInitialized[5] = {};
 static volatile int g_toastLock = 0;
 static const char* kChoices[] = { "Default", "Compact", "Expanded" };
 static ImU32 C(int r,int g,int b,int a=255);
@@ -232,7 +232,7 @@ static int g_configSlot = 0;
 static float g_toastDuration = 3.2f;
 static uint64_t g_optionsDownAt = 0;
 static bool g_optionsTracking = false, g_optionsLongFired = false;
-static char g_toastQueue[5][160] = {};
+static char g_toastQueue[6][160] = {};
 static int g_toastHead = 0, g_toastTail = 0;
 struct SolaceConfig {
     char magic[8];
@@ -835,17 +835,17 @@ static void DrawToast(uint32_t w) {
     const uint64_t now=sceKernelGetProcessTime();
     const float duration=g_toastDuration;
     const float gap=8.0f, width=322.0f, height=68.0f;
-    char messages[3][160] = {};
-    uint64_t times[3] = {};
+    char messages[5][160] = {};
+    uint64_t times[5] = {};
     uint64_t forcedFadeAt=0;
     int count=0;
 
     LockToast();
-    for(int i=0;i<g_toastCount && i<3;i++) {
+    for(int i=0;i<g_toastCount && i<5;i++) {
         strncpy(messages[i],g_toasts[i],sizeof(messages[i])-1);
         times[i]=g_toastTimes[i];
     }
-    count=g_toastCount;
+    count=g_toastCount>5?5:g_toastCount;
     forcedFadeAt=g_toastForcedFadeAt;
     UnlockToast();
 
@@ -863,6 +863,8 @@ static void DrawToast(uint32_t w) {
             strncpy(g_toasts[i-1],g_toasts[i],sizeof(g_toasts[i-1])-1);
             g_toasts[i-1][sizeof(g_toasts[i-1])-1]=0;
             g_toastTimes[i-1]=g_toastTimes[i];
+            g_toastYVisual[i-1]=g_toastYVisual[i];
+            g_toastYInitialized[i-1]=g_toastYInitialized[i];
         }
         if(g_toastCount>0) {
             g_toastCount--;
@@ -870,12 +872,12 @@ static void DrawToast(uint32_t w) {
             g_toastTimes[g_toastCount]=0;
         }
         g_toastForcedFadeAt=0;
-        if(g_toastHead!=g_toastTail && g_toastCount<3) {
+        if(g_toastHead!=g_toastTail && g_toastCount<5) {
             strncpy(g_toasts[g_toastCount],g_toastQueue[g_toastHead],sizeof(g_toasts[0])-1);
             g_toasts[g_toastCount][sizeof(g_toasts[0])-1]=0;
             g_toastTimes[g_toastCount]=now;
             g_toastCount++;
-            g_toastHead=(g_toastHead+1)%5;
+            g_toastHead=(g_toastHead+1)%6;
         }
         UnlockToast();
         return;
@@ -924,7 +926,7 @@ static void DrawToast(uint32_t w) {
         dl->AddRectFilled(ImVec2(x+10,y+height-4),ImVec2(x+width-10,y+height-2),C(61,64,70,(int)(205*a)),1.0f);
         dl->AddRectFilled(ImVec2(x+10,y+height-4),ImVec2(x+10+(width-20)*(1.0f-age/duration),y+height-2),C(190,193,199,(int)(235*a)),1.0f);
     }
-    for(int i=count;i<3;i++) g_toastYInitialized[i]=false;
+    for(int i=count;i<5;i++) g_toastYInitialized[i]=false;
 }
 static void ResetSetting(int page,int item) {
     if(page<0||page>=PAGE_COUNT||item<0||item>=12) return;
@@ -967,6 +969,8 @@ static bool HandleSafeMenuAction(const char* label) {
     if(strcmp(label,"Clear Notifications")==0) {
         LockToast();
         memset(g_toasts,0,sizeof(g_toasts));
+        memset(g_toastYVisual,0,sizeof(g_toastYVisual));
+        memset(g_toastYInitialized,0,sizeof(g_toastYInitialized));
         memset(g_toastTimes,0,sizeof(g_toastTimes));
         memset(g_toastQueue,0,sizeof(g_toastQueue));
         g_toastCount=0;
@@ -1069,13 +1073,13 @@ void Notify(const char* msg) {
     if(!msg || !msg[0]) return;
     const uint64_t now=sceKernelGetProcessTime();
     LockToast();
-    if(g_toastCount<3) {
+    if(g_toastCount<5) {
         strncpy(g_toasts[g_toastCount],msg,sizeof(g_toasts[0])-1);
         g_toasts[g_toastCount][sizeof(g_toasts[0])-1]=0;
         g_toastTimes[g_toastCount]=now;
         g_toastCount++;
     } else {
-        const int next=(g_toastTail+1)%5;
+        const int next=(g_toastTail+1)%6;
         if(next!=g_toastHead) {
             strncpy(g_toastQueue[g_toastTail],msg,sizeof(g_toastQueue[0])-1);
             g_toastQueue[g_toastTail][sizeof(g_toastQueue[0])-1]=0;
