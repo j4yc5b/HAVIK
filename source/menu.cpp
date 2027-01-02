@@ -834,7 +834,7 @@ static void DrawMenu(uint32_t w,uint32_t h) {
 static void DrawToast(uint32_t w) {
     const uint64_t now=sceKernelGetProcessTime();
     const float duration=g_toastDuration;
-    const float gap=8.0f, width=322.0f, height=68.0f;
+    const float gap=5.0f, width=322.0f, height=68.0f;
     char messages[5][160] = {};
     uint64_t times[5] = {};
     uint64_t forcedFadeAt=0;
@@ -879,8 +879,18 @@ static void DrawToast(uint32_t w) {
             g_toastCount++;
             g_toastHead=(g_toastHead+1)%6;
         }
+        // Refresh the draw snapshot immediately after removing the oldest
+        // toast. Returning here leaves one empty frame and causes the stack
+        // to visibly flicker while the remaining notifications shift.
+        memset(messages,0,sizeof(messages));
+        memset(times,0,sizeof(times));
+        for(int i=0;i<g_toastCount && i<5;i++) {
+            strncpy(messages[i],g_toasts[i],sizeof(messages[i])-1);
+            times[i]=g_toastTimes[i];
+        }
+        count=g_toastCount>5?5:g_toastCount;
+        forcedFadeAt=g_toastForcedFadeAt;
         UnlockToast();
-        return;
     }
 
     const float stackHeight=count*height+(count-1)*gap;
