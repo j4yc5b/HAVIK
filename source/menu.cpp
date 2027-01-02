@@ -505,20 +505,29 @@ static void DrawSubmenu(ImDrawList* dl,const ImVec2& menuPos,float menuW,float m
         dl->AddText(ImVec2(x+17.0f*scale,ry+9.0f*scale),text,kSubLabels[i]);
         const float right=x+menuW-18.0f*scale;
         if(i==3||i==5) {
-            char value[12]; snprintf(value,sizeof(value),"%d",(int)(g_subSliderAnim[page][i]*100.0f));
-            const ImVec2 ts=ImGui::CalcTextSize(value);
-            dl->AddRectFilled(ImVec2(right-ts.x-13.0f*scale,ry+7.0f*scale),
+            const float value=g_subSliderAnim[page][i];
+            const float trackX=right-72.0f*scale, trackY=ry+15.0f*scale;
+            const float trackW=39.0f*scale, trackH=4.0f*scale;
+            dl->AddRectFilled(ImVec2(trackX,trackY),ImVec2(trackX+trackW,trackY+trackH),
+                C(58,60,64,(int)(220*a)),2.0f*scale);
+            dl->AddRectFilled(ImVec2(trackX,trackY),ImVec2(trackX+trackW*value,trackY+trackH),
+                Accent((int)(235*a)),2.0f*scale);
+            dl->AddCircleFilled(ImVec2(trackX+trackW*value,trackY+trackH*0.5f),
+                4.0f*scale,C(238,239,242,(int)(245*a)),10);
+            char valueText[12]; snprintf(valueText,sizeof(valueText),"%d",(int)(value*100.0f));
+            const ImVec2 ts=ImGui::CalcTextSize(valueText);
+            dl->AddRectFilled(ImVec2(right-ts.x-12.0f*scale,ry+7.0f*scale),
                 ImVec2(right+5.0f*scale,ry+28.0f*scale),selected?C(35,36,39,alpha):C(34,35,38,(int)(220*a)),4.0f*scale);
             dl->AddText(ImVec2(right-ts.x-4.0f*scale,ry+10.0f*scale),
-                selected?C(245,246,248,alpha):C(190,192,197,(int)(225*a)),value);
+                selected?C(245,246,248,alpha):C(190,192,197,(int)(225*a)),valueText);
         } else {
             const float sw=31.0f*scale,sh=16.0f*scale;
             const float sx=right-sw,sy=ry+7.0f*scale;
-            dl->AddRectFilled(ImVec2(sx,sy),ImVec2(sx+sw,sy+sh),
-                C(58,60,64,(int)(220*a)),8.0f*scale);
             const float on=g_subToggleAnim[page][i];
+            dl->AddRectFilled(ImVec2(sx,sy),ImVec2(sx+sw,sy+sh),
+                on>0.02f?Accent((int)(225*a*on)):C(58,60,64,(int)(220*a)),8.0f*scale);
             dl->AddCircleFilled(ImVec2(sx+8.0f*scale+(sw-16.0f*scale)*on,sy+sh*0.5f),
-                6.0f*scale,C(224,226,230,(int)(245*a)),12);
+                6.0f*scale,C(245,246,248,(int)(250*a)),12);
         }
     }
     dl->PopClipRect();
