@@ -690,16 +690,19 @@ static void DrawSubmenu(ImDrawList* dl,const ImVec2& menuPos,float menuW,float m
     const float a=g_subAnim;
     const int alpha=(int)(255.0f*a);
     const float x=menuPos.x,y=menuPos.y;
-    const float headerH=42.0f*scale,footerH=30.0f*scale;
-    const float panelH=282.0f*scale;
-    const float rowH=(menuH-headerH-footerH-6.0f*scale)/12.0f;
+    const float headerH=42.0f*scale,footerH=30.0f*scale,helpH=58.0f*scale;
+    // Keep the submenu aligned to the full menu panel: list, help card and footer
+    // occupy the same vertical bounds as the root menu instead of stopping halfway.
+    const float panelH=menuH;
+    const float footerY=y+panelH-footerH;
+    const float helpY=footerY-helpH-7.0f*scale;
     const float listTop=y+headerH+3.0f*scale;
-    const float listBottom=y+panelH-footerH-3.0f*scale;
+    const float listBottom=helpY-7.0f*scale;
+    const float rowH=(listBottom-listTop)/12.0f;
     const float viewportRows=(listBottom-listTop)/rowH;
     const float maxScroll=fmaxf(0.0f,(float)count-viewportRows);
     const float targetScroll=fminf(maxScroll,fmaxf(0.0f,(float)g_levelSel[depth]-(viewportRows-1.0f)));
     g_levelScroll[depth]+=(targetScroll-g_levelScroll[depth])*(1.0f-expf(ImGui::GetIO().DeltaTime*14.0f));
-    const float helpY=y+panelH+7.0f*scale,helpH=58.0f*scale;
     const int page=MenuPageForDisplay();
     const char* title=depth==1?kVisualCategories[page]:RootMenuItems(page)[g_levelSel[1]].label;
 
@@ -739,7 +742,7 @@ static void DrawSubmenu(ImDrawList* dl,const ImVec2& menuPos,float menuW,float m
         }
     }
     dl->PopClipRect();
-    DrawReferenceFooter(dl,x,y+panelH-footerH,menuW,footerH,g_levelSel[depth],count,alpha);
+    DrawReferenceFooter(dl,x,footerY,menuW,footerH,g_levelSel[depth],count,alpha);
     dl->AddRectFilled(ImVec2(x,helpY),ImVec2(x+menuW,helpY+helpH),C(8,8,9,(int)(248*a)),8.0f*scale);
     dl->AddRect(ImVec2(x,helpY),ImVec2(x+menuW,helpY+helpH),C(45,47,51,(int)(165*a)),8.0f*scale,0,1.0f*scale);
     DrawReferenceParticles(dl,x+3,helpY+3,menuW-6,helpH-6,alpha);
