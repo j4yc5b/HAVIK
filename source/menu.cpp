@@ -522,7 +522,7 @@ static void DrawSubmenu(ImDrawList* dl,const ImVec2& menuPos,float menuW,float m
         }
     }
     dl->PopClipRect();
-    DrawReferenceFooter(dl,x,y+panelH-footerH,menuW,footerH,page,kSubItemCount,alpha);
+    DrawReferenceFooter(dl,x,y+panelH-footerH,menuW,footerH,g_subSel,kSubItemCount,alpha);
 
     dl->AddRectFilled(ImVec2(x,helpY),ImVec2(x+menuW,helpY+helpH),
         C(8,8,9,(int)(248*a)),8.0f*scale);
