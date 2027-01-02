@@ -219,6 +219,7 @@ static float g_subRootAnim = 0.0f;
 static uint64_t g_subTransitionAt = 0;
 static float g_subSelectionVisual = 0.0f;
 static float g_viewScroll = 0.0f;
+static float g_subScroll = 0.0f;
 static int g_configSlot = 0;
 static float g_toastDuration = 3.2f;
 static uint64_t g_optionsDownAt = 0;
@@ -570,11 +571,15 @@ static void DrawSubmenu(ImDrawList* dl,const ImVec2& menuPos,float menuW,float m
     const int alpha=(int)(255.0f*a);
     const float x=menuPos.x,y=menuPos.y;
     const float headerH=42.0f*scale,footerH=30.0f*scale;
-    // Keep every selectable row the same height as the main menu rows.
+    const float panelH=282.0f*scale;
+    // Match main-menu row height; keep the panel fixed and scroll overflow.
     const float rowH=(menuH-headerH-footerH-6.0f*scale)/12.0f;
     const float listTop=y+headerH+3.0f*scale;
-    const float listBottom=listTop+kSubItemCount*rowH;
-    const float panelH=headerH+3.0f*scale+kSubItemCount*rowH+footerH;
+    const float listBottom=y+panelH-footerH-3.0f*scale;
+    const float viewportRows=(listBottom-listTop)/rowH;
+    const float maxScroll=fmaxf(0.0f,(float)kSubItemCount-viewportRows);
+    const float targetScroll=fminf(maxScroll,fmaxf(0.0f,(float)g_subSel-(viewportRows-1.0f)));
+    g_subScroll+=(targetScroll-g_subScroll)*(1.0f-expf(ImGui::GetIO().DeltaTime*14.0f));
     const float helpY=y+panelH+7.0f*scale,helpH=58.0f*scale;
 
     dl->AddRectFilled(ImVec2(x,y),ImVec2(x+menuW,y+panelH),C(8,8,9,(int)(250*a)),9.0f*scale);
@@ -588,11 +593,12 @@ static void DrawSubmenu(ImDrawList* dl,const ImVec2& menuPos,float menuW,float m
         C(239,240,242,alpha),kVisualCategories[page]);
 
     dl->PushClipRect(ImVec2(x+5,listTop),ImVec2(x+menuW-5,listBottom),true);
-    const float selectedY=listTop+g_subSelectionVisual*rowH;
+    const float selectedY=listTop+(g_subSelectionVisual-g_subScroll)*rowH;
     dl->AddRectFilled(ImVec2(x+6.0f*scale,selectedY+1.0f*scale),
         ImVec2(x+menuW-6.0f*scale,selectedY+rowH-2.0f*scale),C(246,247,248,alpha),5.0f*scale);
-    for(int i=0;i<kSubItemCount;i++) {
-        const float ry=listTop+i*rowH;
+    const int firstItem=(int)g_subScroll;
+    for(int i=firstItem;i<kSubItemCount;i++) {
+        const float ry=listTop+(i-g_subScroll)*rowH;
         const bool selected=(i==g_subSel);
         const ImU32 text=selected?C(22,23,25,alpha):C(194,196,201,(int)(225*a));
         dl->AddText(ImGui::GetFont(),15.5f*scale,ImVec2(x+15.0f*scale,ry+(rowH-15.5f*scale)*0.5f),text,kSubLabels[i]);
