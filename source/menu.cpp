@@ -683,6 +683,9 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t,bool touchActive,uint16_t touchX
         const uint32_t combo=OV_BTN_DOWN|OV_BTN_CROSS;
         if((buttons&combo)==combo && (prev&combo)!=combo) {
             g_open=true;
+            g_submenu=-1;
+            g_submenuDraw=-1;
+            g_subAnim=0.0f;
             g_sel=3;
             g_selectionVisual=3.0f;
             g_selectionTarget=3;
