@@ -822,7 +822,10 @@ ImDrawData* Frame(uint32_t w,uint32_t h) {
     const float speed=io.DeltaTime*9.0f;
     const float toggleStep=1.0f-expf(-io.DeltaTime*15.0f);
     const float subTarget=g_submenu>=0?1.0f:0.0f;
-    g_subAnim+=(subTarget-g_subAnim)*(1.0f-expf(-io.DeltaTime*16.0f));
+    g_subAnim+=(subTarget-g_subAnim)*(1.0f-expf(-io.DeltaTime*12.0f));
+    const float subSelStep=1.0f-expf(-io.DeltaTime*18.0f);
+    g_subSelectionVisual+=(float(g_subSel)-g_subSelectionVisual)*subSelStep;
+    if(fabsf(float(g_subSel)-g_subSelectionVisual)<0.002f) g_subSelectionVisual=float(g_subSel);
     if(g_submenu<0 && g_subAnim<0.006f) g_submenuDraw=-1;
     for(int p=0;p<12;p++) for(int i=0;i<kSubItemCount;i++) {
         const float toggleGoal=g_subValues[p][i]?1.0f:0.0f;
