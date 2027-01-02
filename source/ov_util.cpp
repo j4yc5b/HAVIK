@@ -15,15 +15,16 @@ static bool EnsureDirectory(const char* path) {
 }
 void OvInitStorage() {
     static const char* const dirs[] = {
-        "/data/HAVIK",
-        "/data/HAVIK/config",
-        "/data/HAVIK/logs",
-        "/data/HAVIK/scripts",
-        "/data/HAVIK/lua",
-        "/data/HAVIK/favorites",
-        "/data/HAVIK/vehicles",
-        "/data/HAVIK/outfits",
-        "/data/HAVIK/cache"
+        "/data/Solace",
+        "/data/Solace/Configs",
+        "/data/Solace/Outfits",
+        "/data/Solace/Vehicles",
+        "/data/Solace/Locations",
+        "/data/Solace/Favorites",
+        "/data/Solace/Themes",
+        "/data/Solace/Images",
+        "/data/Solace/Scripts",
+        "/data/Solace/Logs"
     };
     bool ok = true;
     for (size_t i = 0; i < sizeof(dirs) / sizeof(dirs[0]); ++i) {
@@ -32,8 +33,8 @@ void OvInitStorage() {
             sceKernelDebugOutText(0, "[HAVIK] directory creation failed: %s\\n", dirs[i]);
         }
     }
-    if (ok) OvLog("[STORAGE] HAVIK folder structure ready");
-    else OvLog("[STORAGE] one or more directories could not be verified");
+    if (ok) OvLog("[STORAGE] Solace folder structure ready");
+    else OvLog("[STORAGE] one or more Solace directories could not be verified");
 }
 
 static volatile int g_logLock = 0;
