@@ -561,21 +561,114 @@ static const MenuItem kNetworkPlayers[] = { SOLACE_A("Player List"), SOLACE_A("S
 static const MenuItem kNetworkSession[] = { SOLACE_T("Show Session Card"), SOLACE_T("Show Session Name"), SOLACE_T("Show Host Indicator"), SOLACE_T("Show Session Hints"), SOLACE_A("Refresh Session Info") };
 static const MenuItem kNetworkItems[] = { SOLACE_B("Players", kNetworkPlayers), SOLACE_B("Session", kNetworkSession), SOLACE_B("Display", kNetworkPlayers), SOLACE_A("Connection Information") };
 
-static const MenuItem kSpawnerVehicle[] = { SOLACE_A("Sports"), SOLACE_A("Super"), SOLACE_A("Sedans"), SOLACE_A("Motorcycles"), SOLACE_A("Off-Road"), SOLACE_A("Aircraft"), SOLACE_A("Boats") };
+// Vehicle spawner categories and controls. These are menu entries only until
+// a matching, verified GTA V 1.57 handler is connected.
+static const MenuItem kSpawnerVehicle[] = {
+    SOLACE_A("Sports"), SOLACE_A("Super"), SOLACE_A("Sedans"), SOLACE_A("Coupes"),
+    SOLACE_A("Muscle"), SOLACE_A("Classics"), SOLACE_A("Sports Classics"),
+    SOLACE_A("SUVs"), SOLACE_A("Off-Road"), SOLACE_A("Compacts"),
+    SOLACE_A("Motorcycles"), SOLACE_A("Bicycles"), SOLACE_A("Vans"),
+    SOLACE_A("Commercial"), SOLACE_A("Industrial"), SOLACE_A("Utility"),
+    SOLACE_A("Emergency"), SOLACE_A("Military"), SOLACE_A("Service"),
+    SOLACE_A("Aircraft"), SOLACE_A("Boats"), SOLACE_A("Trains"),
+    SOLACE_A("Spawn by Model Name"), SOLACE_A("Spawn Random Vehicle"),
+    SOLACE_A("Spawn Maxed Vehicle"), SOLACE_A("Spawn in Front"),
+    SOLACE_A("Replace Current Vehicle"), SOLACE_A("Delete Last Spawned"),
+    SOLACE_T("Spawn Inside Vehicle"), SOLACE_T("Spawn With Engine On")
+};
 static const MenuItem kSpawnerPed[] = { SOLACE_A("Animals"), SOLACE_A("Story Characters"), SOLACE_A("Ambient Characters") };
 static const MenuItem kSpawnerObject[] = { SOLACE_A("Props"), SOLACE_A("Furniture"), SOLACE_A("Sports Equipment"), SOLACE_A("Utility Objects") };
 static const MenuItem kSpawnerItems[] = { SOLACE_B("Vehicles", kSpawnerVehicle), SOLACE_B("Peds", kSpawnerPed), SOLACE_B("Objects", kSpawnerObject) };
 
-static const MenuItem kVehicleMovement[] = { SOLACE_S("Boost Strength"), SOLACE_T("Parachute"), SOLACE_T("Drift"), SOLACE_T("Wheelie"), SOLACE_T("Bypass Max Speed"), SOLACE_T("Flying"), SOLACE_S("Velocity Flying"), SOLACE_T("Disable Jump Timer"), SOLACE_T("Disable Jump Limitation"), SOLACE_T("Instant Brake") };
-static const MenuItem kVehicleHandling[] = { SOLACE_S("Mass"), SOLACE_S("Traction"), SOLACE_S("Acceleration"), SOLACE_S("Brake Force"), SOLACE_S("Suspension"), SOLACE_A("Reset Handling") };
-static const MenuItem kVehicleMaintenance[] = { SOLACE_A("Repair Vehicle"), SOLACE_A("Clean Vehicle"), SOLACE_A("Wash Vehicle"), SOLACE_T("Auto Repair"), SOLACE_T("Keep Engine Running"), SOLACE_T("Prevent Deformation") };
-static const MenuItem kVehicleGarage[] = { SOLACE_A("Save Current Vehicle"), SOLACE_A("Load Saved Vehicle"), SOLACE_A("Manage Saved Vehicles"), SOLACE_A("Vehicle Favorites") };
+static const MenuItem kVehicleMovement[] = {
+    SOLACE_S("Boost Strength"), SOLACE_T("Parachute"), SOLACE_T("Drift"),
+    SOLACE_T("Wheelie"), SOLACE_T("Bypass Max Speed"), SOLACE_T("Flying"),
+    SOLACE_S("Velocity Flying"), SOLACE_T("Disable Jump Timer"),
+    SOLACE_T("Disable Jump Limitation"), SOLACE_T("Instant Brake")
+};
+static const MenuItem kVehicleHandling[] = {
+    SOLACE_S("Mass"), SOLACE_S("Traction"), SOLACE_S("Acceleration"),
+    SOLACE_S("Brake Force"), SOLACE_S("Suspension"), SOLACE_S("Steering"),
+    SOLACE_S("Downforce"), SOLACE_S("Top Speed"), SOLACE_A("Reset Handling")
+};
+static const MenuItem kVehiclePerformance[] = {
+    SOLACE_A("Upgrade Engine"), SOLACE_A("Upgrade Brakes"),
+    SOLACE_A("Upgrade Transmission"), SOLACE_A("Install Turbo"),
+    SOLACE_A("Upgrade Armor"), SOLACE_A("Max Performance"),
+    SOLACE_A("Restore Stock Performance"), SOLACE_T("Auto Upgrade")
+};
+static const MenuItem kVehicleAppearance[] = {
+    SOLACE_A("Front Bumper"), SOLACE_A("Rear Bumper"), SOLACE_A("Spoiler"),
+    SOLACE_A("Side Skirts"), SOLACE_A("Exhaust"), SOLACE_A("Grille"),
+    SOLACE_A("Hood"), SOLACE_A("Roof"), SOLACE_A("Fenders"),
+    SOLACE_A("Engine Cover"), SOLACE_A("Interior"), SOLACE_A("Dashboard"),
+    SOLACE_A("Trim"), SOLACE_A("Restore Stock Appearance")
+};
+static const MenuItem kVehicleWheels[] = {
+    SOLACE_A("Wheel Type"), SOLACE_A("Front Wheel"), SOLACE_A("Rear Wheel"),
+    SOLACE_A("Wheel Size"), SOLACE_A("Wheel Width"), SOLACE_A("Tire Smoke Color"),
+    SOLACE_T("Custom Tires"), SOLACE_T("Bulletproof Tires"),
+    SOLACE_A("Random Wheels"), SOLACE_A("Restore Stock Wheels")
+};
+static const MenuItem kVehiclePaint[] = {
+    SOLACE_A("Primary Color"), SOLACE_A("Secondary Color"),
+    SOLACE_A("Pearlescent Color"), SOLACE_A("Wheel Color"),
+    SOLACE_A("Custom Primary RGB"), SOLACE_A("Custom Secondary RGB"),
+    SOLACE_A("Crew Color"), SOLACE_A("Random Paint"),
+    SOLACE_A("Save Paint Preset"), SOLACE_A("Load Paint Preset"),
+    SOLACE_A("Reset Paint")
+};
+static const MenuItem kVehicleLights[] = {
+    SOLACE_T("Xenon Headlights"), SOLACE_A("Headlight Color"),
+    SOLACE_T("Neon Lights"), SOLACE_A("Neon Layout"),
+    SOLACE_A("Neon Color"), SOLACE_T("High Beams"),
+    SOLACE_A("Restore Default Lights")
+};
+static const MenuItem kVehiclePlate[] = {
+    SOLACE_A("Plate Text"), SOLACE_A("Plate Style"),
+    SOLACE_A("Window Tint"), SOLACE_A("Livery"),
+    SOLACE_A("Secondary Livery"), SOLACE_A("Reset Plate and Windows")
+};
+static const MenuItem kVehicleDoors[] = {
+    SOLACE_A("Open All Doors"), SOLACE_A("Close All Doors"),
+    SOLACE_A("Open Hood"), SOLACE_A("Close Hood"),
+    SOLACE_A("Open Trunk"), SOLACE_A("Close Trunk"),
+    SOLACE_T("Keep Doors Open"), SOLACE_T("Lock Doors"),
+    SOLACE_T("Keep Vehicle Unlocked")
+};
+static const MenuItem kVehicleMaintenance[] = {
+    SOLACE_A("Repair Vehicle"), SOLACE_A("Fix Engine"),
+    SOLACE_A("Fix Body"), SOLACE_A("Clean Vehicle"),
+    SOLACE_A("Wash Vehicle"), SOLACE_T("Auto Repair"),
+    SOLACE_T("Keep Engine Running"), SOLACE_T("Prevent Deformation"),
+    SOLACE_A("Restore Vehicle Condition")
+};
+static const MenuItem kVehicleGarage[] = {
+    SOLACE_A("Save Current Vehicle"), SOLACE_A("Load Saved Vehicle"),
+    SOLACE_A("Manage Saved Vehicles"), SOLACE_A("Rename Saved Vehicle"),
+    SOLACE_A("Delete Saved Vehicle"), SOLACE_A("Vehicle Favorites"),
+    SOLACE_A("Save Vehicle Preset"), SOLACE_A("Load Vehicle Preset")
+};
+static const MenuItem kVehicleDamage[] = {
+    SOLACE_T("Invincible Vehicle"), SOLACE_T("No Collision"),
+    SOLACE_T("Disable Visible Damage"), SOLACE_T("Disable Tire Damage"),
+    SOLACE_T("Disable Engine Damage"), SOLACE_T("Disable Vehicle Deformation"),
+    SOLACE_A("Restore Damage Settings")
+};
 static const MenuItem kVehicleItems[] = {
-    SOLACE_B("Los Santos Customs", kVehicleMaintenance), SOLACE_B("Handling Editor", kVehicleHandling),
-    SOLACE_B("Maintenance", kVehicleMaintenance), SOLACE_B("Multipliers", kVehicleHandling),
-    SOLACE_B("Movement", kVehicleMovement), SOLACE_B("Model Modifications", kVehicleHandling),
-    SOLACE_B("Garage", kVehicleGarage), SOLACE_B("Stunts", kVehicleMovement),
-    SOLACE_B("Collision", kVehicleMaintenance), SOLACE_B("Balance Control", kVehicleHandling)
+    SOLACE_B("Vehicle Spawner", kSpawnerVehicle),
+    SOLACE_B("Performance Upgrades", kVehiclePerformance),
+    SOLACE_B("Handling Editor", kVehicleHandling),
+    SOLACE_B("Body Customization", kVehicleAppearance),
+    SOLACE_B("Wheels and Tires", kVehicleWheels),
+    SOLACE_B("Paint and Colors", kVehiclePaint),
+    SOLACE_B("Lights and Neon", kVehicleLights),
+    SOLACE_B("Plates and Windows", kVehiclePlate),
+    SOLACE_B("Doors and Windows", kVehicleDoors),
+    SOLACE_B("Maintenance", kVehicleMaintenance),
+    SOLACE_B("Garage and Presets", kVehicleGarage),
+    SOLACE_B("Movement", kVehicleMovement),
+    SOLACE_B("Damage and Protection", kVehicleDamage)
 };
 
 static const MenuItem kTeleportSaved[] = { SOLACE_A("Save Current Location"), SOLACE_A("Load Location"), SOLACE_A("Rename Location"), SOLACE_A("Delete Location") };
@@ -917,12 +1010,14 @@ static void DrawToast(uint32_t w) {
         dl->AddRectFilled(ImVec2(x,y),ImVec2(x+width,y+height),C(13,14,16,alpha),8.0f);
         dl->AddRect(ImVec2(x,y),ImVec2(x+width,y+height),C(91,94,100,(int)(205*a)),8.0f,0,1.0f);
         dl->AddRectFilled(ImVec2(x+1,y+1),ImVec2(x+width-1,y+3),C(174,177,183,(int)(230*a)),7.0f);
-        dl->AddRectFilled(ImVec2(x+7,y+7),ImVec2(x+30,y+50),C(34,36,40,(int)(245*a)),5.0f);
-        dl->AddRect(ImVec2(x+7,y+7),ImVec2(x+30,y+50),C(105,108,114,(int)(210*a)),5.0f,0,1.0f);
-        DrawSolaceLogo(dl,ImVec2(x+10,y+12),ImVec2(x+27,y+45),alpha);
-        dl->AddText(ImVec2(x+39,y+9),C(245,246,248,alpha),"Solace");
-        char toastFit[128]; FitLabel(toastFit,sizeof(toastFit),messages[i],width-51.0f);
-        dl->AddText(ImVec2(x+39,y+29),C(205,208,213,alpha),toastFit);
+        dl->AddRectFilled(ImVec2(x+7,y+7),ImVec2(x+37,y+50),C(34,36,40,(int)(245*a)),5.0f);
+        dl->AddRect(ImVec2(x+7,y+7),ImVec2(x+37,y+50),C(105,108,114,(int)(210*a)),5.0f,0,1.0f);
+        // The source logo is portrait-oriented; give it a wider draw rectangle
+        // so it keeps its proportions instead of appearing horizontally squeezed.
+        DrawSolaceLogo(dl,ImVec2(x+9,y+12),ImVec2(x+35,y+45),alpha);
+        dl->AddText(ImVec2(x+45,y+9),C(245,246,248,alpha),"Solace");
+        char toastFit[128]; FitLabel(toastFit,sizeof(toastFit),messages[i],width-57.0f);
+        dl->AddText(ImVec2(x+45,y+29),C(205,208,213,alpha),toastFit);
         dl->AddRectFilled(ImVec2(x+10,y+height-4),ImVec2(x+width-10,y+height-2),C(61,64,70,(int)(205*a)),1.0f);
         dl->AddRectFilled(ImVec2(x+10,y+height-4),ImVec2(x+10+(width-20)*(1.0f-age/duration),y+height-2),C(190,193,199,(int)(235*a)),1.0f);
     }
