@@ -906,7 +906,7 @@ static void DrawToast(uint32_t w) {
             g_toastYVisual[i]=targetY;
             g_toastYInitialized[i]=true;
         } else {
-            const float stackMoveStep=1.0f-expf(-io.DeltaTime*4.0f);
+            const float stackMoveStep=1.0f-expf(-ImGui::GetIO().DeltaTime*4.0f);
             g_toastYVisual[i]+=(targetY-g_toastYVisual[i])*stackMoveStep;
         }
         const float y=g_toastYVisual[i];
