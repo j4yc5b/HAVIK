@@ -33,7 +33,7 @@ static const char* kLabels[PAGE_COUNT][12] = {
  { "Vehicle information", "Show vehicle card", "Vehicle list panel", "Sort vehicles", "Handling section", "Appearance section", "Garage section", "Show vehicle name", "Compact vehicle rows", "Highlight current", "Show vehicle hints", "Refresh display" },
  { "Weapon information", "Show weapon card", "Weapon list panel", "Sort weapons", "Loadout section", "Effects section", "Utility section", "Show weapon name", "Compact weapon rows", "Highlight current", "Show weapon hints", "Refresh display" },
  { "World information", "Show world card", "Time section", "Weather section", "Environment section", "Map section", "World tools", "Show location", "Compact world rows", "Highlight current", "Show world hints", "Refresh display" },
- { "Interface theme", "Purple accent", "Animated transitions", "Custom notifications", "Controller navigation", "Show sidebar", "Show top tabs", "Scale", "Show FPS counter", "Show status bar", "Reduce motion", "Save configuration" }
+ { "Interface theme", "Monochrome palette", "Animated transitions", "Custom notifications", "Controller navigation", "Show sidebar", "Show top tabs", "Scale", "Show FPS counter", "Show status bar", "Reduce motion", "Save configuration" }
 };
 static bool g_values[PAGE_COUNT][12] = {};
 static float g_toggleAnim[PAGE_COUNT][12] = {};
@@ -195,7 +195,7 @@ static void LoadConfig(bool quiet=false) {
     memcpy(g_selectors, cfg.selectors, sizeof(g_selectors));
     memcpy(g_favorites, cfg.favorites, sizeof(g_favorites));
     memcpy(g_lastSel, cfg.lastSel, sizeof(g_lastSel));
-    for(int p=0;p<PAGE_COUNT;p++) { if(g_lastSel[p]<0||g_lastSel[p]>=12) g_lastSel[p]=0; for(int i=0;i<12;i++) { if(g_sliders[p][i]<0.0f) g_sliders[p][i]=0.0f; if(g_sliders[p][i]>1.0f) g_sliders[p][i]=1.0f; const int maxChoice=(p==PAGE_SETTINGS&&i==1)?4:3; if(g_selectors[p][i]<0||g_selectors[p][i]>=maxChoice) g_selectors[p][i]=0; } }
+    for(int p=0;p<PAGE_COUNT;p++) { if(g_lastSel[p]<0||g_lastSel[p]>=12) g_lastSel[p]=0; for(int i=0;i<12;i++) { if(g_sliders[p][i]<0.0f) g_sliders[p][i]=0.0f; if(g_sliders[p][i]>1.0f) g_sliders[p][i]=1.0f; const int maxChoice=(p==PAGE_SETTINGS&&i==1)?1:3; if(g_selectors[p][i]<0||g_selectors[p][i]>=maxChoice) g_selectors[p][i]=0; } }
     if(cfg.profileSlot>=0&&cfg.profileSlot<3) g_configSlot=cfg.profileSlot;
     if (cfg.page >= 0 && cfg.page < PAGE_COUNT) g_page = cfg.page;
     g_sel = g_lastSel[g_page];
@@ -267,8 +267,8 @@ static void DrawViewList(ImDrawList* dl, float x, float y, float w, float h) {
         const float ry=y+32+n*31.0f;
         ImVec2 a(x+5,ry), b(x+w-5,ry+27);
         if(index==g_sel) {
-            dl->AddRectFilled(a,b,C(102,37,155,226),4.0f);
-            dl->AddRect(a,b,C(190,118,239,170),4.0f,0,1.0f);
+            dl->AddRectFilled(a,b,C(72,75,80,226),4.0f);
+            dl->AddRect(a,b,C(165,168,174,170),4.0f,0,1.0f);
         }
         char category[48], labelFit[64];
         snprintf(category,sizeof(category),"%s  /  %s",kPages[p],kRailNames[p==PAGE_SELF?0:p==PAGE_ONLINE?1:p==PAGE_VEHICLE?4:p==PAGE_WEAPON?5:p==PAGE_WORLD?9:10]);
@@ -283,8 +283,8 @@ static void DrawKeyboard(ImDrawList* dl, float x, float y, float w) {
     const char* keys="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -_";
     const int keyCount=39, cols=8;
     const float panelW=360.0f, panelH=194.0f, px=x+(w-panelW)*0.5f, py=y+32.0f;
-    dl->AddRectFilled(ImVec2(px,py),ImVec2(px+panelW,py+panelH),C(13,9,21,248),8.0f);
-    dl->AddRect(ImVec2(px,py),ImVec2(px+panelW,py+panelH),C(164,79,211,240),8.0f,0,1.2f);
+    dl->AddRectFilled(ImVec2(px,py),ImVec2(px+panelW,py+panelH),C(10,11,13,248),8.0f);
+    dl->AddRect(ImVec2(px,py),ImVec2(px+panelW,py+panelH),C(83,86,92,240),8.0f,0,1.2f);
     char line[64]; snprintf(line,sizeof(line),"SEARCH: %s",g_search);
     dl->AddText(ImVec2(px+12,py+10),C(245,232,255),line);
     dl->AddLine(ImVec2(px+10,py+31),ImVec2(px+panelW-10,py+31),C(108,61,137,170),1.0f);
@@ -292,7 +292,7 @@ static void DrawKeyboard(ImDrawList* dl, float x, float y, float w) {
         const int row=i/cols, col=i%cols;
         const float kx=px+12+col*42.0f, ky=py+40+row*28.0f;
         ImVec2 a(kx,ky), b(kx+36,ky+23);
-        if(i==g_keyboardSel) dl->AddRectFilled(a,b,C(126,52,174,245),4.0f);
+        if(i==g_keyboardSel) dl->AddRectFilled(a,b,C(95,98,104,245),4.0f);
         char label[8]={};
         if(i<36) label[0]=keys[i];
         else if(i==36) strcpy(label,"SP");
@@ -366,14 +366,14 @@ static void DrawRailIcon(ImDrawList* dl,int icon,ImVec2 center,float size,ImU32 
 }
 static void DrawCard(ImDrawList* dl, ImVec2 p, ImVec2 sz, const char* title, int first, int count, int page) {
     dl->PushClipRect(p,ImVec2(p.x+sz.x,p.y+sz.y),true);
-    dl->AddRectFilled(ImVec2(p.x+2,p.y+3),ImVec2(p.x+sz.x+2,p.y+sz.y+3),C(4,2,9,125),7.0f);
-    dl->AddRectFilledMultiColor(p,ImVec2(p.x+sz.x,p.y+sz.y),C(20,14,31,238),C(20,14,31,238),C(45,13,75,242),C(45,13,75,242));
-    dl->AddRect(p,ImVec2(p.x+sz.x,p.y+sz.y),C(112,48,164,175),7.0f,0,1.0f);
-    dl->AddRectFilled(p,ImVec2(p.x+sz.x,p.y+29),C(12,9,19,245),7.0f);
-    dl->AddRectFilled(ImVec2(p.x,p.y+22),ImVec2(p.x+sz.x,p.y+29),C(12,9,19,245));
+    dl->AddRectFilled(ImVec2(p.x+2,p.y+3),ImVec2(p.x+sz.x+2,p.y+sz.y+3),C(4,5,6,125),7.0f);
+    dl->AddRectFilledMultiColor(p,ImVec2(p.x+sz.x,p.y+sz.y),C(16,17,19,238),C(16,17,19,238),C(25,26,29,242),C(25,26,29,242));
+    dl->AddRect(p,ImVec2(p.x+sz.x,p.y+sz.y),C(83,86,92,175),7.0f,0,1.0f);
+    dl->AddRectFilled(p,ImVec2(p.x+sz.x,p.y+29),C(12,13,15,245),7.0f);
+    dl->AddRectFilled(ImVec2(p.x,p.y+22),ImVec2(p.x+sz.x,p.y+29),C(12,13,15,245));
     const ImVec2 titleSize=ImGui::CalcTextSize(title);
-    dl->AddText(ImVec2(p.x+(sz.x-titleSize.x)*0.5f,p.y+8),C(235,220,249),title);
-    dl->AddLine(ImVec2(p.x+8,p.y+30),ImVec2(p.x+sz.x-8,p.y+30),C(121,60,165,145),1.0f);
+    dl->AddText(ImVec2(p.x+(sz.x-titleSize.x)*0.5f,p.y+8),C(239,240,242),title);
+    dl->AddLine(ImVec2(p.x+8,p.y+30),ImVec2(p.x+sz.x-8,p.y+30),C(70,73,78,145),1.0f);
     const float rowH=fminf(36.0f,fmaxf(29.0f,(sz.y-39.0f)/(float)(count>0?count:1)));
     for(int i=0;i<count;i++) {
         const int idx=first+i;
@@ -383,9 +383,9 @@ static void DrawCard(ImDrawList* dl, ImVec2 p, ImVec2 sz, const char* title, int
         if(selected) {
             dl->AddRectFilled(rowA,rowB,Accent(226),4.0f);
             dl->AddRect(rowA,rowB,Accent(170),4.0f,0,1.0f);
-            dl->AddRectFilled(ImVec2(rowA.x,rowA.y+5),ImVec2(rowA.x+2.5f,rowB.y-5),C(221,171,255),2.0f);
+            dl->AddRectFilled(ImVec2(rowA.x,rowA.y+5),ImVec2(rowA.x+2.5f,rowB.y-5),C(198,201,206),2.0f);
         } else if((i&1)==0) {
-            dl->AddRectFilled(rowA,rowB,C(31,19,45,95),4.0f);
+            dl->AddRectFilled(rowA,rowB,C(30,31,34,95),4.0f);
         }
         const char* label=kLabels[page][idx];
         const float right=p.x+sz.x-13.0f;
@@ -408,8 +408,8 @@ static void DrawCard(ImDrawList* dl, ImVec2 p, ImVec2 sz, const char* title, int
             dl->AddText(ImVec2(right-ts.x,y+4),C(220,180,255),value);
             const float barW=(sz.x<210.0f)?37.0f:62.0f;
             const float bx=right-barW, by=y+21.0f;
-            dl->AddRectFilled(ImVec2(bx,by),ImVec2(right,by+2),C(74,56,88),1.0f);
-            dl->AddRectFilled(ImVec2(bx,by),ImVec2(bx+barW*g_sliders[page][idx],by+2),C(190,93,255),1.0f);
+            dl->AddRectFilled(ImVec2(bx,by),ImVec2(right,by+2),C(74,76,81),1.0f);
+            dl->AddRectFilled(ImVec2(bx,by),ImVec2(bx+barW*g_sliders[page][idx],by+2),C(190,193,199),1.0f);
         } else if(page==PAGE_SETTINGS && (idx==1||idx==5)) {
             const char* val=idx==1?ThemeName():(g_selectors[page][idx]==0?"2.0s":g_selectors[page][idx]==1?"3.2s":"5.0s"); const ImVec2 ts=ImGui::CalcTextSize(val);
             dl->AddRectFilled(ImVec2(right-ts.x-14,y+5),ImVec2(right+3,y+21),Accent(190),4.0f);
@@ -417,14 +417,14 @@ static void DrawCard(ImDrawList* dl, ImVec2 p, ImVec2 sz, const char* title, int
         } else if(idx==6 || idx==11) {
             const char* action=(idx==6)?"OPEN":"EDIT";
             const ImVec2 ts=ImGui::CalcTextSize(action);
-            dl->AddRectFilled(ImVec2(right-ts.x-12,y+5),ImVec2(right+3,y+21),C(91,40,135,220),4.0f);
-            dl->AddText(ImVec2(right-ts.x-5,y+7),C(238,211,255),action);
+            dl->AddRectFilled(ImVec2(right-ts.x-12,y+5),ImVec2(right+3,y+21),C(55,57,62,220),4.0f);
+            dl->AddText(ImVec2(right-ts.x-5,y+7),C(235,237,240),action);
         } else if(idx==3 || idx==9) {
             const char* val=kChoices[g_selectors[page][idx]%3];
             const ImVec2 ts=ImGui::CalcTextSize(val);
-            dl->AddRectFilled(ImVec2(right-ts.x-14,y+5),ImVec2(right+3,y+21),C(72,34,106,220),4.0f);
-            dl->AddText(ImVec2(right-ts.x-7,y+7),C(220,185,250),val);
-            dl->AddText(ImVec2(right-7,y+7),C(228,202,255), "v");
+            dl->AddRectFilled(ImVec2(right-ts.x-14,y+5),ImVec2(right+3,y+21),C(50,52,57,220),4.0f);
+            dl->AddText(ImVec2(right-ts.x-7,y+7),C(215,217,221),val);
+            dl->AddText(ImVec2(right-7,y+7),C(215,217,221), "v");
         } else {
             const float t=g_toggleAnim[page][idx];
             const ImVec2 a(right-25,y+6), b(right,y+21);
@@ -634,19 +634,22 @@ static void DrawToast(uint32_t w) {
     if(age<0.18f) a=age/0.18f;
     else if(age>duration-0.55f) a=(duration-age)/0.55f;
     if(a<0) a=0; if(a>1) a=1;
-    const float width=300.0f, height=62.0f;
-    const float x=28.0f-(1.0f-a)*18.0f, y=28.0f;
+    const float width=322.0f, height=68.0f;
+    const float x=26.0f-(1.0f-a)*18.0f, y=26.0f;
     ImDrawList* dl=ImGui::GetForegroundDrawList();
-    const int alpha=(int)(244*a);
-    // Match SOLACE's restrained charcoal, white and muted-violet menu palette.
-    dl->AddRectFilled(ImVec2(x,y),ImVec2(x+width,y+height),C(10,11,13,alpha),7.0f);
-    dl->AddRect(ImVec2(x,y),ImVec2(x+width,y+height),C(83,86,92,(int)(185*a)),7.0f,0,1.0f);
-    dl->AddRectFilled(ImVec2(x,y+8.0f),ImVec2(x+2.0f,y+height-8.0f),Accent((int)(210*a)),1.0f);
-    dl->AddText(ImVec2(x+14,y+8),C(245,246,248,alpha),"SOLACE");
-    char toastFit[128]; FitLabel(toastFit,sizeof(toastFit),msg,width-28.0f);
-    dl->AddText(ImVec2(x+14,y+31),C(202,205,211,alpha),toastFit);
-    dl->AddRectFilled(ImVec2(x+10,y+height-4),ImVec2(x+width-10,y+height-2),C(57,60,66,(int)(190*a)),1.0f);
-    dl->AddRectFilled(ImVec2(x+10,y+height-4),ImVec2(x+10+(width-20)*(1.0f-age/duration),y+height-2),Accent((int)(220*a)),1.0f);
+    const int alpha=(int)(246*a);
+    dl->AddRectFilled(ImVec2(x,y),ImVec2(x+width,y+height),C(13,14,16,alpha),8.0f);
+    dl->AddRect(ImVec2(x,y),ImVec2(x+width,y+height),C(91,94,100,(int)(205*a)),8.0f,0,1.0f);
+    dl->AddRectFilled(ImVec2(x+1,y+1),ImVec2(x+width-1,y+3),C(174,177,183,(int)(230*a)),7.0f);
+    dl->AddRectFilled(ImVec2(x+12,y+17),ImVec2(x+46,y+51),C(34,36,40,(int)(245*a)),6.0f);
+    dl->AddRect(ImVec2(x+12,y+17),ImVec2(x+46,y+51),C(105,108,114,(int)(210*a)),6.0f,0,1.0f);
+    const ImVec2 mark=ImGui::CalcTextSize("S");
+    dl->AddText(ImVec2(x+29.0f-mark.x*0.5f,y+25.0f),C(245,246,248,alpha),"S");
+    dl->AddText(ImVec2(x+58,y+12),C(245,246,248,alpha),"SOLACE");
+    char toastFit[128]; FitLabel(toastFit,sizeof(toastFit),msg,width-76.0f);
+    dl->AddText(ImVec2(x+58,y+35),C(205,208,213,alpha),toastFit);
+    dl->AddRectFilled(ImVec2(x+12,y+height-5),ImVec2(x+width-12,y+height-3),C(61,64,70,(int)(205*a)),1.0f);
+    dl->AddRectFilled(ImVec2(x+12,y+height-5),ImVec2(x+12+(width-24)*(1.0f-age/duration),y+height-3),C(190,193,199,(int)(235*a)),1.0f);
 }
 static void ResetSetting(int page,int item) {
     if(page<0||page>=PAGE_COUNT||item<0||item>=12) return;
@@ -673,18 +676,13 @@ static void ResetAll() {
     OvNotify("HAVIK preferences reset");
 }
 static ImU32 Accent(int alpha) {
-    const int theme=g_selectors[PAGE_SETTINGS][1]%4;
-    if(theme==1) return C(92,153,255,alpha);
-    if(theme==2) return C(245,83,111,alpha);
-    if(theme==3) return C(74,211,180,alpha);
-    return C(202,112,255,alpha);
+    return C(174,177,183,alpha);
 }
 static const char* ThemeName() {
-    static const char* names[4]={"Violet","Blue","Crimson","Teal"};
-    return names[g_selectors[PAGE_SETTINGS][1]%4];
+    return "Monochrome";
 }
 static const char* ItemHint(int page,int item) {
-    if(page==PAGE_SETTINGS&&item==1) return "D-PAD LEFT/RIGHT  /  CHOOSE ACCENT";
+    if(page==PAGE_SETTINGS&&item==1) return "FIXED BLACK / GREY / WHITE PALETTE";
     if(page==PAGE_SETTINGS&&item==5) return "D-PAD LEFT/RIGHT  /  NOTIFICATION TIME";
     if(page==PAGE_SETTINGS&&item==7) return "D-PAD LEFT/RIGHT  /  MENU SCALE";
     if(item==7) return "D-PAD LEFT/RIGHT  /  ADJUST VALUE";
@@ -695,7 +693,7 @@ static const char* ItemHint(int page,int item) {
 static void Adjust(int dir) {
     RecordRecent(g_page,g_sel);
     const int i=g_sel, p=g_page;
-    if(p==PAGE_SETTINGS && (i==1||i==5)) { const int maxChoice=i==1?4:3; g_selectors[p][i]=(g_selectors[p][i]+dir+maxChoice)%maxChoice; if(i==1) OvNotify("Accent: %s",ThemeName()); else OvNotify("Notification duration: %s",g_selectors[p][i]==0?"2 seconds":g_selectors[p][i]==1?"3.2 seconds":"5 seconds"); return; }
+    if(p==PAGE_SETTINGS && (i==1||i==5)) { const int maxChoice=i==1?1:3; g_selectors[p][i]=(g_selectors[p][i]+dir+maxChoice)%maxChoice; if(i==1) OvNotify("Palette: %s",ThemeName()); else OvNotify("Notification duration: %s",g_selectors[p][i]==0?"2 seconds":g_selectors[p][i]==1?"3.2 seconds":"5 seconds"); return; }
     if(i==7) {
         g_sliders[p][i]+=0.05f*(float)dir;
         if(g_sliders[p][i]<0.0f)g_sliders[p][i]=0.0f;
@@ -718,11 +716,23 @@ void Init() {
     io.Fonts->AddFontFromMemoryTTF((void*)ov_font_noto,(int)(ov_font_noto_end-ov_font_noto),20.0f,&cfg);
     ImGuiStyle& s=ImGui::GetStyle();
     s.WindowRounding=11.0f; s.FrameRounding=5.0f; s.GrabRounding=5.0f;
-    s.WindowPadding=ImVec2(0,0); s.Colors[ImGuiCol_WindowBg]=ImVec4(0.035f,0.025f,0.055f,0.96f);
+    s.WindowPadding=ImVec2(0,0); s.Colors[ImGuiCol_WindowBg]=ImVec4(0.035f,0.038f,0.042f,0.96f);
     for(int p=0;p<PAGE_COUNT;p++) { g_sliders[p][7]=0.50f; g_values[p][1]=true; g_values[p][4]=true; for(int i=0;i<12;i++) g_toggleAnim[p][i]=g_values[p][i]?1.0f:0.0f; }
     LoadConfig(true);
     g_toastDuration=g_selectors[PAGE_SETTINGS][5]==0?2.0f:g_selectors[PAGE_SETTINGS][5]==1?3.2f:5.0f;
-    OvLog("[HAVIK] UI context ready");
+    static bool launchNotificationSent=false;
+    if(!launchNotificationSent) {
+        OrbisNotificationRequest request = {};
+        request.type = NotificationRequest;
+        request.targetId = -1;
+        request.useIconImageUri = 1;
+        strncpy(request.message,"SOLACE loaded for Grand Theft Auto V",sizeof(request.message)-1);
+        strncpy(request.iconUri,"cxml://psnotification/tex_icon_system",sizeof(request.iconUri)-1);
+        const int notifyResult=sceKernelSendNotificationRequest(0,&request,sizeof(request),0);
+        OvLog("[SOLACE] PS4 launch notification result: %d",notifyResult);
+        launchNotificationSent=true;
+    }
+    OvLog("[SOLACE] UI context ready");
 }
 bool IsOpen(){return g_open;}
 void SetFps(float fps){g_fps=fps;}
