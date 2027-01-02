@@ -814,7 +814,7 @@ static void DrawMenu(uint32_t w,uint32_t h) {
             selected?C(42,43,46,rootAlpha):C(102,104,109,rootAlpha),dots);
     }
     dl->PopClipRect();
-    DrawReferenceFooter(dl,p.x,p.y+mh-footerH,mw,footerH,g_sel,12,rootAlpha);
+    if(g_submenuDraw<0) DrawReferenceFooter(dl,p.x,p.y+mh-footerH,mw,footerH,g_sel,12,rootAlpha);
     if(g_submenuDraw>=0) DrawSubmenu(dl,p,mw,mh,scale);
     if(g_dragMode) dl->AddText(ImVec2(p.x+mw-48.0f*scale,p.y+16.0f*scale),C(210,212,216,235),"MOVE");
 
