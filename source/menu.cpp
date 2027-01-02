@@ -482,13 +482,13 @@ static const char* kVisualDescriptions[12] = {
 };
 static void DrawReferenceParticles(ImDrawList* dl,float x,float y,float w,float h,int alpha) {
     const float t=(float)sceKernelGetProcessTime()/1000000.0f;
-    for(int i=0;i<17;i++) {
+    for(int i=0;i<23;i++) {
         const float seed=(float)i;
         float fx=fmodf(seed*0.7548777f+0.13f+sinf(seed*1.71f)*0.11f+t*(0.0018f+(i%4)*0.00025f),1.0f);
-        float fy=fmodf(seed*0.5698403f+0.27f+cosf(seed*1.23f)*0.09f+t*(0.0011f+(i%3)*0.00018f),1.0f);
+        float fy=fmodf(seed*0.5698403f+0.27f+cosf(seed*1.23f)*0.09f+t*(0.0018f+(i%3)*0.00022f),1.0f);
         const float px=x+fx*w, py=y+fy*h;
         const int a=(int)((i%6==0?68.0f:31.0f)*(alpha/255.0f));
-        const float r=(i%7==0)?1.15f:0.72f;
+        const float r=(i%7==0)?1.30f:0.85f;
         dl->AddCircleFilled(ImVec2(px,py),r,C(235,237,241,a),8);
     }
 }
