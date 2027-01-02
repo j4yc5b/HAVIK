@@ -39,7 +39,7 @@ uint32_t OnSample(int handle, const PadData& s) {
         if (g_activePad < 0 || (handle != g_activePad && now - g_activeSeen > 2000000)) g_activePad = handle;
         if (handle == g_activePad) g_activeSeen = now;
     }
-    if (handle != g_activePad) return OvMenu::IsOpen() ? 0xFFFFFFFFu : 0;
+    if (handle != g_activePad) return 0;
     static bool first = false; if (!first) { first = true; OvLog("[PAD] first controller read (handle %d)", handle); }
     return OvMenu::OnPad(s.buttons, s.rx, s.ry, s.touch.fingers > 0, s.touch.touch[0].x, s.touch.touch[0].y);
 }
