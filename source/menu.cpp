@@ -999,8 +999,9 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t,bool touchActive,uint16_t touchX
         }
         if(pressed&OV_BTN_CROSS) {
             if(g_submenu==3) {
+                // Keep the controller callback free of additional synchronous file I/O.
+                // This is a UI-only placeholder; it intentionally performs no spawn call.
                 OvNotify("Experimental spawner: script bridge is not verified; no vehicle spawned");
-                OvLog("[SPAWNER] experimental entry selected; spawn call intentionally disabled (script bridge unverified)");
                 return 0xFFFFFFFFu;
             }
             if(g_submenu==6 && g_subSel==4) {
