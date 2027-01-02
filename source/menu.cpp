@@ -437,12 +437,6 @@ static void DrawMenu(uint32_t w,uint32_t h) {
         C(28,0,80,180),brand);
     dl->AddText(ImGui::GetFont(),logoSize,ImVec2(logoX,p.y+13.0f*scale),
         C(255,255,255,255),brand);
-    if(g_fps>0.0f) {
-        char fpsText[16];
-        snprintf(fpsText,sizeof(fpsText),"%.0f FPS",g_fps);
-        dl->AddText(ImVec2(p.x+actualW-43.0f*scale,p.y+19.0f*scale),
-            C(222,194,245,235),fpsText);
-    }
 
     dl->AddRectFilled(ImVec2(p.x,p.y+headerH),ImVec2(p.x+actualW,p.y+headerH+sectionH),C(9,9,11,255));
     dl->AddText(ImVec2(p.x+14.0f*scale,p.y+headerH+10.0f*scale),C(242,242,245,255),"HAVIK");
@@ -463,9 +457,6 @@ static void DrawMenu(uint32_t w,uint32_t h) {
         }
         dl->AddText(ImVec2(p.x+14.0f*scale,ry+(rowH-13.0f*scale)*0.5f),
             selected?C(255,255,255,255):C(221,221,225,255),kVisualCategories[i]);
-        if(g_favorites[PAGE_HOME][i])
-            dl->AddText(ImVec2(p.x+actualW-22.0f*scale,ry+(rowH-13.0f*scale)*0.5f),
-                C(220,174,255,255),"*");
         if(!selected)
             dl->AddLine(ImVec2(p.x+12.0f*scale,ry+rowH),ImVec2(p.x+actualW-10.0f*scale,ry+rowH),C(23,23,27,220),0.7f*scale);
     }
@@ -668,14 +659,6 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t,bool touchActive,uint16_t touchX
         return 0xFFFFFFFFu;
     }
     if(!g_open) return 0xFFFFFFFFu;
-
-    // L3 marks the highlighted category as a favorite; this is session-only.
-    if(pressed&OV_BTN_L3) {
-        g_favorites[PAGE_HOME][g_sel]=!g_favorites[PAGE_HOME][g_sel];
-        OvNotify("%s %s favorites",kVisualCategories[g_sel],
-            g_favorites[PAGE_HOME][g_sel]?"added to":"removed from");
-        return 0xFFFFFFFFu;
-    }
 
     const uint64_t touchNow=sceKernelGetProcessTime();
     if(pressed&OV_BTN_TOUCHPAD) {
