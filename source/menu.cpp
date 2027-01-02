@@ -559,7 +559,8 @@ static const MenuItem kPlayerItems[] = {
 
 static const MenuItem kNetworkPlayers[] = { SOLACE_A("Player List"), SOLACE_A("Sort Players"), SOLACE_T("Compact Player Rows"), SOLACE_T("Highlight Friends"), SOLACE_T("Show Player Count"), SOLACE_A("Refresh Display") };
 static const MenuItem kNetworkSession[] = { SOLACE_T("Show Session Card"), SOLACE_T("Show Session Name"), SOLACE_T("Show Host Indicator"), SOLACE_T("Show Session Hints"), SOLACE_A("Refresh Session Info") };
-static const MenuItem kNetworkItems[] = { SOLACE_B("Players", kNetworkPlayers), SOLACE_B("Session", kNetworkSession), SOLACE_B("Display", kNetworkPlayers), SOLACE_A("Connection Information") };
+static const MenuItem kNetworkDisplay[] = { SOLACE_T("Show Player Tags"), SOLACE_T("Show Player Names"), SOLACE_T("Show Player Ranks"), SOLACE_T("Show Distance"), SOLACE_T("Show Host Badge"), SOLACE_T("Compact Player List") };
+static const MenuItem kNetworkItems[] = { SOLACE_B("Players", kNetworkPlayers), SOLACE_B("Session", kNetworkSession), SOLACE_B("Display", kNetworkDisplay), SOLACE_A("Connection Information") };
 
 // Vehicle spawner categories and controls. These are menu entries only until
 // a matching, verified GTA V 1.57 handler is connected.
@@ -655,8 +656,15 @@ static const MenuItem kVehicleDamage[] = {
     SOLACE_T("Disable Engine Damage"), SOLACE_T("Disable Vehicle Deformation"),
     SOLACE_A("Restore Damage Settings")
 };
+static const MenuItem kVehicleSpawner[] = {
+    SOLACE_B("Browse Vehicle Classes", kSpawnerVehicle),
+    SOLACE_A("Search by Model Name"), SOLACE_A("Spawn Random Vehicle"),
+    SOLACE_A("Spawn Favorite Vehicle"), SOLACE_A("Spawn Last Vehicle"),
+    SOLACE_T("Spawn Inside Vehicle"), SOLACE_T("Spawn With Engine Running"),
+    SOLACE_T("Replace Current Vehicle"), SOLACE_A("Delete Last Spawned Vehicle")
+};
 static const MenuItem kVehicleItems[] = {
-    SOLACE_B("Vehicle Spawner", kSpawnerVehicle),
+    SOLACE_B("Vehicle Spawner", kVehicleSpawner),
     SOLACE_B("Performance Upgrades", kVehiclePerformance),
     SOLACE_B("Handling Editor", kVehicleHandling),
     SOLACE_B("Body Customization", kVehicleAppearance),
@@ -678,7 +686,10 @@ static const MenuItem kWorldWeather[] = { SOLACE_A("Clear"), SOLACE_A("Cloudy"),
 static const MenuItem kWorldItems[] = { SOLACE_B("Time", kWorldTime), SOLACE_B("Weather", kWorldWeather), SOLACE_T("Environment Effects"), SOLACE_A("Map Information") };
 static const MenuItem kMiscItems[] = { SOLACE_T("Show FPS"), SOLACE_T("Show Coordinates"), SOLACE_T("Custom Notifications"), SOLACE_T("Compact HUD"), SOLACE_T("Camera Hints"), SOLACE_A("Clear Notifications") };
 static const MenuItem kScriptItems[] = { SOLACE_A("Installed Scripts"), SOLACE_A("Script Settings"), SOLACE_A("Reload Script List"), SOLACE_T("Enable Scripts") };
-static const MenuItem kSettingsItems[] = { SOLACE_B("Interface", kMiscItems), SOLACE_B("Controller", kMovementItems), SOLACE_B("Notifications", kMiscItems), SOLACE_A("Save Configuration"), SOLACE_A("Load Configuration"), SOLACE_A("Reset Interface") };
+static const MenuItem kSettingsInterface[] = { SOLACE_T("Compact Menu"), SOLACE_T("Show Background Particles"), SOLACE_T("Show Selection Highlight"), SOLACE_T("Show Tooltips"), SOLACE_A("Reset Interface Layout") };
+static const MenuItem kSettingsController[] = { SOLACE_T("Controller Navigation"), SOLACE_T("Vibration"), SOLACE_T("Hold Circle to Close"), SOLACE_A("Reset Controller Settings") };
+static const MenuItem kSettingsNotifications[] = { SOLACE_T("Enable Notifications"), SOLACE_T("Stack Notifications"), SOLACE_T("Show Startup Notification"), SOLACE_T("Show Controller Hint"), SOLACE_S("Notification Duration"), SOLACE_A("Clear Notifications") };
+static const MenuItem kSettingsItems[] = { SOLACE_B("Interface", kSettingsInterface), SOLACE_B("Controller", kSettingsController), SOLACE_B("Notifications", kSettingsNotifications), SOLACE_A("Save Configuration"), SOLACE_A("Load Configuration"), SOLACE_A("Reset All Settings") };
 static const MenuItem kSearchItems[] = { SOLACE_A("Search Menu Options"), SOLACE_A("Clear Search") };
 static const MenuItem kFavoritesItems[] = { SOLACE_A("Favorite Options") };
 static const MenuItem kRecentItems[] = { SOLACE_A("Recently Used Options") };
