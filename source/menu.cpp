@@ -166,12 +166,18 @@ static int g_sel = 0;
 static int g_submenu = -1;
 static int g_submenuDraw = -1;
 static int g_subSel = 0;
-static const int kSubItemCount = 6;
+static const int kSubItemCount = 6; // Legacy animation storage; the new menu tree uses dynamic page counts.
 static const char* kSubLabels[kSubItemCount] = { "Example toggle", "Display indicator", "Show notification", "Effect intensity", "Advanced option", "Overlay opacity" };
 static bool g_subValues[12][kSubItemCount] = {};
 static float g_subToggleAnim[12][kSubItemCount] = {};
 static float g_subSliders[12][kSubItemCount] = { {0,0,0,0.50f,0,0.75f} };
 static float g_subSliderAnim[12][kSubItemCount] = { {0,0,0,0.50f,0,0.75f} };
+static int g_menuDepth = 0;
+static int g_levelSel[3] = {};
+static float g_levelScroll[3] = {};
+static float g_levelSelectionVisual[3] = {};
+static bool g_levelValues[3][64] = {};
+static float g_levelSliders[3][64] = {};
 static int g_railSel = 0;
 static bool g_railFocus = false;
 static bool g_dragMode = false;
@@ -524,24 +530,124 @@ static void DrawCard(ImDrawList* dl, ImVec2 p, ImVec2 sz, const char* title, int
     }
     dl->PopClipRect();
 }
+enum MenuItemType { MENU_BRANCH, MENU_TOGGLE, MENU_SLIDER, MENU_ACTION };
+struct MenuItem { const char* label; int type; const MenuItem* children; int childCount; };
+#define SOLACE_T(label) { label, MENU_TOGGLE, nullptr, 0 }
+#define SOLACE_S(label) { label, MENU_SLIDER, nullptr, 0 }
+#define SOLACE_A(label) { label, MENU_ACTION, nullptr, 0 }
+#define SOLACE_B(label, list) { label, MENU_BRANCH, list, (int)(sizeof(list)/sizeof((list)[0])) }
+
+// Third-level pages. These are UI entries; game-effect handlers are separate work.
+static const MenuItem kCharacterItems[] = { SOLACE_A("Michael"), SOLACE_A("Franklin"), SOLACE_A("Trevor"), SOLACE_A("Freemode Male"), SOLACE_A("Freemode Female"), SOLACE_A("Input Model") };
+static const MenuItem kModelItems[] = { SOLACE_B("Player", kCharacterItems), SOLACE_B("Animal", kCharacterItems), SOLACE_A("Cutscene Models"), SOLACE_A("Story Models"), SOLACE_A("Multiplayer Models"), SOLACE_A("Ambient Female"), SOLACE_A("Ambient Male") };
+static const MenuItem kAnimalItems[] = { SOLACE_A("Australian Shepherd"), SOLACE_A("Boar"), SOLACE_A("Cat"), SOLACE_A("Chimp"), SOLACE_A("Chop"), SOLACE_A("Cow"), SOLACE_A("Coyote"), SOLACE_A("Crow"), SOLACE_A("Deer"), SOLACE_A("Dolphin"), SOLACE_A("Fish") };
+static const MenuItem kMovementItems[] = { SOLACE_T("No Land Animation"), SOLACE_S("Climb Ladder Speed"), SOLACE_S("Super Jump Strength"), SOLACE_S("Super Run Multiplier"), SOLACE_T("Noclip"), SOLACE_S("Run Multiplier"), SOLACE_S("Swim Multiplier"), SOLACE_T("Disable Speed Cap") };
+static const MenuItem kHealthItems[] = { SOLACE_A("Clear Visible Damage"), SOLACE_A("Clear Visible Wetness"), SOLACE_A("Refill Health"), SOLACE_A("Refill Armor"), SOLACE_A("Refill Stamina"), SOLACE_A("Refill Oxygen"), SOLACE_T("Auto Refill Health"), SOLACE_T("Auto Refill Armor"), SOLACE_T("Auto Refill Stamina"), SOLACE_T("Auto Refill Oxygen") };
+static const MenuItem kAppearanceItems[] = { SOLACE_T("Show Player Name"), SOLACE_T("Show Rank"), SOLACE_T("Show Session"), SOLACE_T("Show Coordinates"), SOLACE_A("Player Card"), SOLACE_S("Alpha"), SOLACE_T("No Ragdoll"), SOLACE_T("No Sinking"), SOLACE_T("Reduced Collision") };
+static const MenuItem kAnimationItems[] = { SOLACE_A("Stop Animations"), SOLACE_T("Controllable"), SOLACE_S("Animation Speed"), SOLACE_B("Dance", kAnimalItems), SOLACE_B("Actions", kAnimalItems), SOLACE_B("Animals", kAnimalItems), SOLACE_A("Miscellaneous") };
+static const MenuItem kScenarioItems[] = { SOLACE_A("Stop Scenarios"), SOLACE_B("Ambient", kAnimalItems), SOLACE_B("Activities", kAnimalItems), SOLACE_B("Animals", kAnimalItems), SOLACE_B("Fitness", kAnimalItems), SOLACE_B("Industrial", kAnimalItems) };
+static const MenuItem kActivityItems[] = { SOLACE_A("Binoculars"), SOLACE_A("Human Statue"), SOLACE_A("Musician"), SOLACE_A("Fishing"), SOLACE_A("BBQ"), SOLACE_A("Yoga") };
+static const MenuItem kPlayerOptions[] = { SOLACE_T("Never Wanted"), SOLACE_A("Respawn"), SOLACE_A("Skydive"), SOLACE_S("Wanted Level Display"), SOLACE_T("Don't Drag Out of Car"), SOLACE_T("Swim Anywhere"), SOLACE_T("Superman Movement"), SOLACE_T("Forcefield Visual"), SOLACE_T("Shrink Visual") };
+static const MenuItem kPlayerItems[] = {
+    SOLACE_B("Character", kCharacterItems), SOLACE_B("Model Changer", kModelItems), SOLACE_B("Animals", kAnimalItems),
+    SOLACE_B("Movement", kMovementItems), SOLACE_A("Search"), SOLACE_B("Health", kHealthItems),
+    SOLACE_B("Appearance", kAppearanceItems), SOLACE_B("Animations", kAnimationItems),
+    SOLACE_B("Scenarios", kScenarioItems), SOLACE_B("Activities", kActivityItems), SOLACE_B("Player Options", kPlayerOptions)
+};
+
+static const MenuItem kNetworkPlayers[] = { SOLACE_A("Player List"), SOLACE_A("Sort Players"), SOLACE_T("Compact Player Rows"), SOLACE_T("Highlight Friends"), SOLACE_T("Show Player Count"), SOLACE_A("Refresh Display") };
+static const MenuItem kNetworkSession[] = { SOLACE_T("Show Session Card"), SOLACE_T("Show Session Name"), SOLACE_T("Show Host Indicator"), SOLACE_T("Show Session Hints"), SOLACE_A("Refresh Session Info") };
+static const MenuItem kNetworkItems[] = { SOLACE_B("Players", kNetworkPlayers), SOLACE_B("Session", kNetworkSession), SOLACE_B("Display", kNetworkPlayers), SOLACE_A("Connection Information") };
+
+static const MenuItem kSpawnerVehicle[] = { SOLACE_A("Sports"), SOLACE_A("Super"), SOLACE_A("Sedans"), SOLACE_A("Motorcycles"), SOLACE_A("Off-Road"), SOLACE_A("Aircraft"), SOLACE_A("Boats") };
+static const MenuItem kSpawnerPed[] = { SOLACE_B("Animals", kAnimalItems), SOLACE_B("Story Characters", kCharacterItems), SOLACE_A("Ambient Characters") };
+static const MenuItem kSpawnerObject[] = { SOLACE_A("Props"), SOLACE_A("Furniture"), SOLACE_A("Sports Equipment"), SOLACE_A("Utility Objects") };
+static const MenuItem kSpawnerItems[] = { SOLACE_B("Vehicles", kSpawnerVehicle), SOLACE_B("Peds", kSpawnerPed), SOLACE_B("Objects", kSpawnerObject) };
+
+static const MenuItem kVehicleMovement[] = { SOLACE_S("Boost Strength"), SOLACE_T("Parachute"), SOLACE_T("Drift"), SOLACE_T("Wheelie"), SOLACE_T("Bypass Max Speed"), SOLACE_T("Flying"), SOLACE_S("Velocity Flying"), SOLACE_T("Disable Jump Timer"), SOLACE_T("Disable Jump Limitation"), SOLACE_T("Instant Brake") };
+static const MenuItem kVehicleHandling[] = { SOLACE_S("Mass"), SOLACE_S("Traction"), SOLACE_S("Acceleration"), SOLACE_S("Brake Force"), SOLACE_S("Suspension"), SOLACE_A("Reset Handling") };
+static const MenuItem kVehicleMaintenance[] = { SOLACE_A("Repair Vehicle"), SOLACE_A("Clean Vehicle"), SOLACE_A("Wash Vehicle"), SOLACE_T("Auto Repair"), SOLACE_T("Keep Engine Running"), SOLACE_T("Prevent Deformation") };
+static const MenuItem kVehicleGarage[] = { SOLACE_A("Save Current Vehicle"), SOLACE_A("Load Saved Vehicle"), SOLACE_A("Manage Saved Vehicles"), SOLACE_A("Vehicle Favorites") };
+static const MenuItem kVehicleItems[] = {
+    SOLACE_B("Los Santos Customs", kVehicleMaintenance), SOLACE_B("Handling Editor", kVehicleHandling),
+    SOLACE_B("Maintenance", kVehicleMaintenance), SOLACE_B("Multipliers", kVehicleHandling),
+    SOLACE_B("Movement", kVehicleMovement), SOLACE_B("Model Modifications", kVehicleHandling),
+    SOLACE_B("Garage", kVehicleGarage), SOLACE_B("Stunts", kVehicleMovement),
+    SOLACE_B("Collision", kVehicleMaintenance), SOLACE_B("Balance Control", kVehicleHandling)
+};
+
+static const MenuItem kTeleportSaved[] = { SOLACE_A("Save Current Location"), SOLACE_A("Load Location"), SOLACE_A("Rename Location"), SOLACE_A("Delete Location") };
+static const MenuItem kTeleportItems[] = { SOLACE_A("Waypoint"), SOLACE_B("Saved Locations", kTeleportSaved), SOLACE_A("Last Location"), SOLACE_A("Map Marker"), SOLACE_A("Interiors") };
+static const MenuItem kWorldTime[] = { SOLACE_S("Hour"), SOLACE_S("Minute"), SOLACE_T("Freeze Time"), SOLACE_A("Reset Time") };
+static const MenuItem kWorldWeather[] = { SOLACE_A("Clear"), SOLACE_A("Cloudy"), SOLACE_A("Overcast"), SOLACE_A("Rain"), SOLACE_A("Thunder"), SOLACE_A("Snow") };
+static const MenuItem kWorldItems[] = { SOLACE_B("Time", kWorldTime), SOLACE_B("Weather", kWorldWeather), SOLACE_T("Environment Effects"), SOLACE_A("Map Information") };
+static const MenuItem kMiscItems[] = { SOLACE_T("Show FPS"), SOLACE_T("Show Coordinates"), SOLACE_T("Custom Notifications"), SOLACE_T("Compact HUD"), SOLACE_T("Camera Hints"), SOLACE_A("Clear Notifications") };
+static const MenuItem kScriptItems[] = { SOLACE_A("Installed Scripts"), SOLACE_A("Script Settings"), SOLACE_A("Reload Script List"), SOLACE_T("Enable Scripts") };
+static const MenuItem kSettingsItems[] = { SOLACE_B("Interface", kMiscItems), SOLACE_B("Controller", kMovementItems), SOLACE_B("Notifications", kMiscItems), SOLACE_A("Save Configuration"), SOLACE_A("Load Configuration"), SOLACE_A("Reset Interface") };
+static const MenuItem kSearchItems[] = { SOLACE_A("Search Menu Options"), SOLACE_A("Clear Search") };
+static const MenuItem kFavoritesItems[] = { SOLACE_A("Favorite Options") };
+static const MenuItem kRecentItems[] = { SOLACE_A("Recently Used Options") };
+
 static const char* kVisualCategories[12] = {
-    "Player", "Playerlist", "Session", "Spawner", "Vehicle", "World",
-    "Recovery", "Miscellaneous", "Protections", "SCAPI", "Lua", "Settings"
+    "Player", "Network", "Spawner", "Vehicle", "Teleport", "World",
+    "Miscellaneous", "Scripts", "Settings", "Search", "Favorites", "Recent"
 };
 static const char* kVisualDescriptions[12] = {
-    "Player information and options.",
-    "Player list and session overview.",
-    "Session information and status.",
-    "Spawn vehicles and other stuff.",
-    "Vehicle information and options.",
-    "World information and environment.",
-    "Recovery section overview.",
-    "Miscellaneous menu section.",
-    "Protection section overview.",
-    "SCAPI section overview.",
-    "Lua section overview.",
-    "SOLACE interface settings."
+    "Player options and customization.", "Player list and session overview.", "Spawn menu categories.",
+    "Vehicle customization and movement.", "Saved locations and map travel.", "Time, weather and environment.",
+    "HUD and quality-of-life options.", "Script management.", "SOLACE interface settings.",
+    "Search available menu entries.", "Your favorite menu entries.", "Recently opened menu entries."
 };
+static const MenuItem* RootMenuItems(int page) {
+    switch(page) {
+        case 0: return kPlayerItems; case 1: return kNetworkItems; case 2: return kSpawnerItems;
+        case 3: return kVehicleItems; case 4: return kTeleportItems; case 5: return kWorldItems;
+        case 6: return kMiscItems; case 7: return kScriptItems; case 8: return kSettingsItems;
+        case 9: return kSearchItems; case 10: return kFavoritesItems; default: return kRecentItems;
+    }
+}
+static int RootMenuCount(int page) {
+    switch(page) {
+        case 0: return (int)(sizeof(kPlayerItems)/sizeof(kPlayerItems[0]));
+        case 1: return (int)(sizeof(kNetworkItems)/sizeof(kNetworkItems[0]));
+        case 2: return (int)(sizeof(kSpawnerItems)/sizeof(kSpawnerItems[0]));
+        case 3: return (int)(sizeof(kVehicleItems)/sizeof(kVehicleItems[0]));
+        case 4: return (int)(sizeof(kTeleportItems)/sizeof(kTeleportItems[0]));
+        case 5: return (int)(sizeof(kWorldItems)/sizeof(kWorldItems[0]));
+        case 6: return (int)(sizeof(kMiscItems)/sizeof(kMiscItems[0]));
+        case 7: return (int)(sizeof(kScriptItems)/sizeof(kScriptItems[0]));
+        case 8: return (int)(sizeof(kSettingsItems)/sizeof(kSettingsItems[0]));
+        case 9: return (int)(sizeof(kSearchItems)/sizeof(kSearchItems[0]));
+        case 10: return (int)(sizeof(kFavoritesItems)/sizeof(kFavoritesItems[0]));
+        default: return (int)(sizeof(kRecentItems)/sizeof(kRecentItems[0]));
+    }
+}
+static const MenuItem* CurrentMenuItems() {
+    if(g_submenu<0) return nullptr;
+    if(g_menuDepth<=1) return RootMenuItems(g_submenu);
+    const MenuItem* parent=RootMenuItems(g_submenu);
+    const int parentIndex=g_levelSel[1];
+    if(parentIndex<0 || parentIndex>=RootMenuCount(g_submenu)) return nullptr;
+    return parent[parentIndex].children;
+}
+static int CurrentMenuCount() {
+    if(g_submenu<0) return 0;
+    if(g_menuDepth<=1) return RootMenuCount(g_submenu);
+    const MenuItem* parent=RootMenuItems(g_submenu);
+    const int parentIndex=g_levelSel[1];
+    if(parentIndex<0 || parentIndex>=RootMenuCount(g_submenu)) return 0;
+    return parent[parentIndex].childCount;
+}
+static const MenuItem* CurrentMenuItem() {
+    const MenuItem* items=CurrentMenuItems();
+    const int index=g_levelSel[g_menuDepth];
+    const int count=CurrentMenuCount();
+    return (items && index>=0 && index<count)?&items[index]:nullptr;
+}
+#undef SOLACE_T
+#undef SOLACE_S
+#undef SOLACE_A
+#undef SOLACE_B
 static void DrawReferenceParticles(ImDrawList* dl,float x,float y,float w,float h,int alpha) {
     const float t=(float)sceKernelGetProcessTime()/1000000.0f;
     // This routine is called for the main panel, submenu, and help panel.
@@ -566,81 +672,70 @@ static void DrawReferenceFooter(ImDrawList* dl,float x,float y,float w,float h,i
 }
 static void DrawSubmenu(ImDrawList* dl,const ImVec2& menuPos,float menuW,float menuH,float scale) {
     if(g_submenuDraw<0||g_submenuDraw>=12||g_subAnim<=0.005f) return;
-    const int page=g_submenuDraw;
+    const int depth=(g_menuDepth<1)?1:(g_menuDepth>2?2:g_menuDepth);
+    const MenuItem* items=CurrentMenuItems();
+    const int count=CurrentMenuCount();
+    if(!items||count<=0) return;
     const float a=g_subAnim;
     const int alpha=(int)(255.0f*a);
     const float x=menuPos.x,y=menuPos.y;
     const float headerH=42.0f*scale,footerH=30.0f*scale;
     const float panelH=282.0f*scale;
-    // Match main-menu row height; keep the panel fixed and scroll overflow.
     const float rowH=(menuH-headerH-footerH-6.0f*scale)/12.0f;
     const float listTop=y+headerH+3.0f*scale;
     const float listBottom=y+panelH-footerH-3.0f*scale;
     const float viewportRows=(listBottom-listTop)/rowH;
-    const float maxScroll=fmaxf(0.0f,(float)kSubItemCount-viewportRows);
-    const float targetScroll=fminf(maxScroll,fmaxf(0.0f,(float)g_subSel-(viewportRows-1.0f)));
-    g_subScroll+=(targetScroll-g_subScroll)*(1.0f-expf(ImGui::GetIO().DeltaTime*14.0f));
+    const float maxScroll=fmaxf(0.0f,(float)count-viewportRows);
+    const float targetScroll=fminf(maxScroll,fmaxf(0.0f,(float)g_levelSel[depth]-(viewportRows-1.0f)));
+    g_levelScroll[depth]+=(targetScroll-g_levelScroll[depth])*(1.0f-expf(ImGui::GetIO().DeltaTime*14.0f));
     const float helpY=y+panelH+7.0f*scale,helpH=58.0f*scale;
+    const char* title=depth==1?kVisualCategories[g_submenu]:RootMenuItems(g_submenu)[g_levelSel[1]].label;
 
     dl->AddRectFilled(ImVec2(x,y),ImVec2(x+menuW,y+panelH),C(8,8,9,(int)(250*a)),9.0f*scale);
     dl->AddRect(ImVec2(x,y),ImVec2(x+menuW,y+panelH),C(45,47,51,(int)(175*a)),9.0f*scale,0,1.0f*scale);
     dl->AddRectFilled(ImVec2(x+1,y+1),ImVec2(x+menuW-1,y+headerH),C(12,13,15,(int)(250*a)),8.0f*scale);
     DrawReferenceParticles(dl,x+3,y+3,menuW-6,panelH-6,alpha);
-
-    DrawSolaceLogo(dl,ImVec2(x+11.0f*scale,y+7.0f*scale),
-        ImVec2(x+33.0f*scale,y+34.0f*scale),alpha);
-    dl->AddText(ImGui::GetFont(),17.0f*scale,ImVec2(x+42.0f*scale,y+11.0f*scale),
-        C(239,240,242,alpha),kVisualCategories[page]);
+    DrawSolaceLogo(dl,ImVec2(x+11.0f*scale,y+7.0f*scale),ImVec2(x+33.0f*scale,y+34.0f*scale),alpha);
+    dl->AddText(ImGui::GetFont(),17.0f*scale,ImVec2(x+42.0f*scale,y+11.0f*scale),C(239,240,242,alpha),title);
 
     dl->PushClipRect(ImVec2(x+5,listTop),ImVec2(x+menuW-5,listBottom),true);
-    const float selectedY=listTop+(g_subSelectionVisual-g_subScroll)*rowH;
-    dl->AddRectFilled(ImVec2(x+6.0f*scale,selectedY+1.0f*scale),
-        ImVec2(x+menuW-6.0f*scale,selectedY+rowH-2.0f*scale),C(246,247,248,alpha),5.0f*scale);
-    const int firstItem=(int)g_subScroll;
-    for(int i=firstItem;i<kSubItemCount;i++) {
-        const float ry=listTop+(i-g_subScroll)*rowH;
-        const bool selected=(i==g_subSel);
+    const float selectedY=listTop+(g_levelSelectionVisual[depth]-g_levelScroll[depth])*rowH;
+    dl->AddRectFilled(ImVec2(x+6.0f*scale,selectedY+1.0f*scale),ImVec2(x+menuW-6.0f*scale,selectedY+rowH-2.0f*scale),C(246,247,248,alpha),5.0f*scale);
+    const int firstItem=(int)g_levelScroll[depth];
+    for(int i=firstItem;i<count;i++) {
+        const float ry=listTop+(i-g_levelScroll[depth])*rowH;
+        const bool selected=(i==g_levelSel[depth]);
         const ImU32 text=selected?C(22,23,25,alpha):C(194,196,201,(int)(225*a));
-        dl->AddText(ImGui::GetFont(),15.5f*scale,ImVec2(x+15.0f*scale,ry+(rowH-15.5f*scale)*0.5f),text,kSubLabels[i]);
+        dl->AddText(ImGui::GetFont(),15.5f*scale,ImVec2(x+15.0f*scale,ry+(rowH-15.5f*scale)*0.5f),text,items[i].label);
         const float right=x+menuW-18.0f*scale;
-        if(i==3||i==5) {
-            const float value=g_subSliderAnim[page][i];
-            const float trackX=right-72.0f*scale, trackY=ry+15.0f*scale;
-            const float trackW=39.0f*scale, trackH=4.0f*scale;
-            dl->AddRectFilled(ImVec2(trackX,trackY),ImVec2(trackX+trackW,trackY+trackH),
-                C(58,60,64,(int)(220*a)),2.0f*scale);
-            dl->AddRectFilled(ImVec2(trackX,trackY),ImVec2(trackX+trackW*value,trackY+trackH),
-                Accent((int)(235*a)),2.0f*scale);
-            dl->AddCircleFilled(ImVec2(trackX+trackW*value,trackY+trackH*0.5f),
-                4.0f*scale,C(238,239,242,(int)(245*a)),10);
-            char valueText[12]; snprintf(valueText,sizeof(valueText),"%d",(int)(value*100.0f));
-            const ImVec2 ts=ImGui::CalcTextSize(valueText);
-            dl->AddRectFilled(ImVec2(right-ts.x-12.0f*scale,ry+7.0f*scale),
-                ImVec2(right+5.0f*scale,ry+28.0f*scale),selected?C(35,36,39,alpha):C(34,35,38,(int)(220*a)),4.0f*scale);
-            dl->AddText(ImVec2(right-ts.x-4.0f*scale,ry+10.0f*scale),
-                selected?C(245,246,248,alpha):C(190,192,197,(int)(225*a)),valueText);
+        if(items[i].type==MENU_BRANCH) {
+            dl->AddText(ImVec2(right-19.0f*scale,ry+(rowH-16.0f*scale)*0.5f),selected?C(45,46,49,alpha):C(110,112,117,alpha),"..."); 
+        } else if(items[i].type==MENU_SLIDER) {
+            const float value=g_levelSliders[depth][i];
+            const float trackX=right-68.0f*scale,trackY=ry+15.0f*scale,trackW=39.0f*scale;
+            dl->AddRectFilled(ImVec2(trackX,trackY),ImVec2(trackX+trackW,trackY+4.0f*scale),C(58,60,64,(int)(220*a)),2.0f*scale);
+            dl->AddRectFilled(ImVec2(trackX,trackY),ImVec2(trackX+trackW*value,trackY+4.0f*scale),C(190,193,199,(int)(235*a)),2.0f*scale);
+            char valueText[12];snprintf(valueText,sizeof(valueText),"%d",(int)(value*100.0f));
+            dl->AddText(ImVec2(right-22.0f*scale,ry+7.0f*scale),selected?C(245,246,248,alpha):C(190,192,197,alpha),valueText);
+        } else if(items[i].type==MENU_TOGGLE) {
+            const float on=g_levelValues[depth][i]?1.0f:0.0f;
+            const float sw=31.0f*scale,sh=16.0f*scale,sx=right-sw,sy=ry+7.0f*scale;
+            dl->AddRectFilled(ImVec2(sx,sy),ImVec2(sx+sw,sy+sh),on>0.5f?C(177,180,186,(int)(230*a)):C(58,60,64,(int)(220*a)),8.0f*scale);
+            dl->AddCircleFilled(ImVec2(sx+8.0f*scale+(sw-16.0f*scale)*on,sy+sh*0.5f),6.0f*scale,C(245,246,248,(int)(250*a)),12);
         } else {
-            const float sw=31.0f*scale,sh=16.0f*scale;
-            const float sx=right-sw,sy=ry+7.0f*scale;
-            const float on=g_subToggleAnim[page][i];
-            dl->AddRectFilled(ImVec2(sx,sy),ImVec2(sx+sw,sy+sh),
-                on>0.02f?Accent((int)(225*a*on)):C(58,60,64,(int)(220*a)),8.0f*scale);
-            dl->AddCircleFilled(ImVec2(sx+8.0f*scale+(sw-16.0f*scale)*on,sy+sh*0.5f),
-                6.0f*scale,C(245,246,248,(int)(250*a)),12);
+            dl->AddText(ImVec2(right-35.0f*scale,ry+(rowH-14.0f*scale)*0.5f),C(130,132,137,(int)(225*a),"OPEN");
         }
     }
     dl->PopClipRect();
-    DrawReferenceFooter(dl,x,y+panelH-footerH,menuW,footerH,page,kSubItemCount,alpha);
-
-    dl->AddRectFilled(ImVec2(x,helpY),ImVec2(x+menuW,helpY+helpH),
-        C(8,8,9,(int)(248*a)),8.0f*scale);
-    dl->AddRect(ImVec2(x,helpY),ImVec2(x+menuW,helpY+helpH),
-        C(45,47,51,(int)(165*a)),8.0f*scale,0,1.0f*scale);
+    DrawReferenceFooter(dl,x,y+panelH-footerH,menuW,footerH,g_levelSel[depth],count,alpha);
+    dl->AddRectFilled(ImVec2(x,helpY),ImVec2(x+menuW,helpY+helpH),C(8,8,9,(int)(248*a)),8.0f*scale);
+    dl->AddRect(ImVec2(x,helpY),ImVec2(x+menuW,helpY+helpH),C(45,47,51,(int)(165*a)),8.0f*scale,0,1.0f*scale);
     DrawReferenceParticles(dl,x+3,helpY+3,menuW-6,helpH-6,alpha);
-    const char* line1=(g_subSel==3||g_subSel==5)?"LEFT / RIGHT  -  ADJUST VALUE":"X  -  TOGGLE OPTION";
+    const MenuItem* selectedItem=CurrentMenuItem();
+    const char* line1=(selectedItem&&selectedItem->type==MENU_SLIDER)?"LEFT / RIGHT  -  ADJUST VALUE":
+        (selectedItem&&selectedItem->type==MENU_BRANCH)?"X  -  OPEN SUBMENU":"X  -  SELECT / TOGGLE";
     dl->AddText(ImGui::GetFont(),13.0f*scale,ImVec2(x+13.0f*scale,helpY+9.0f*scale),C(203,205,210,alpha),line1);
-    dl->AddText(ImGui::GetFont(),12.0f*scale,ImVec2(x+13.0f*scale,helpY+31.0f*scale),C(203,205,210,alpha),
-        "CIRCLE  -  BACK     HOLD CIRCLE  -  CLOSE");
+    dl->AddText(ImGui::GetFont(),12.0f*scale,ImVec2(x+13.0f*scale,helpY+31.0f*scale),C(203,205,210,alpha),"CIRCLE  -  BACK     HOLD CIRCLE  -  CLOSE");
 }
 static void DrawMenu(uint32_t w,uint32_t h) {
     const float baseW=400.0f,baseH=520.0f;
@@ -939,9 +1034,11 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t,bool touchActive,uint16_t touchX
     if(!g_open) {
         const uint32_t combo=OV_BTN_R3|OV_BTN_R1;
         if((buttons&combo)==combo && (prev&combo)!=combo) {
-            g_open=true; g_submenu=-1; g_submenuDraw=-1; g_subAnim=0.0f;
+            g_open=true; g_submenu=-1; g_submenuDraw=-1; g_subAnim=0.0f; g_menuDepth=0;
             g_sel=0; g_selectionVisual=0.0f; g_selectionTarget=0;
             g_subSel=0; g_subSelectionVisual=0.0f;
+            memset(g_levelSel,0,sizeof(g_levelSel)); memset(g_levelScroll,0,sizeof(g_levelScroll));
+            memset(g_levelSelectionVisual,0,sizeof(g_levelSelectionVisual));
             g_circleTracking=false; g_circleLongFired=false; g_dragTouching=false;
             OvLog("[Solace] menu opened (R3 + R1)");
             return combo;
@@ -966,9 +1063,15 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t,bool touchActive,uint16_t touchX
     if(g_circleTracking) {
         if(!g_circleLongFired) {
             if(g_submenu>=0) {
-                g_submenu=-1;
-                g_subTransitionAt=sceKernelGetProcessTime();
-                OvLog("[Solace] submenu back (Circle tap)");
+                if(g_menuDepth>1) {
+                    g_menuDepth=1;
+                    g_subTransitionAt=sceKernelGetProcessTime();
+                    OvLog("[Solace] nested submenu back (Circle tap)");
+                } else {
+                    g_menuDepth=0; g_submenu=-1;
+                    g_subTransitionAt=sceKernelGetProcessTime();
+                    OvLog("[Solace] submenu back (Circle tap)");
+                }
             } else {
                 g_open=false;
                 OvLog("[Solace] menu closed (Circle tap)");
@@ -1015,22 +1118,43 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t,bool touchActive,uint16_t touchX
     } else if(!touchActive) g_dragTouching=false;
 
     if(g_submenu>=0) {
-        if(nav&OV_BTN_DOWN) g_subSel=(g_subSel+1)%kSubItemCount;
-        else if(nav&OV_BTN_UP) g_subSel=(g_subSel+kSubItemCount-1)%kSubItemCount;
-        if(nav&OV_BTN_LEFT) {
-            if(g_subSel==3 || g_subSel==5) g_subSliders[g_submenu][g_subSel]=fmaxf(0.0f,g_subSliders[g_submenu][g_subSel]-0.05f);
-            else g_subValues[g_submenu][g_subSel]=false;
-        } else if(nav&OV_BTN_RIGHT) {
-            if(g_subSel==3 || g_subSel==5) g_subSliders[g_submenu][g_subSel]=fminf(1.0f,g_subSliders[g_submenu][g_subSel]+0.05f);
-            else g_subValues[g_submenu][g_subSel]=true;
+        const int depth=(g_menuDepth<1)?1:(g_menuDepth>2?2:g_menuDepth);
+        const int count=CurrentMenuCount();
+        const MenuItem* items=CurrentMenuItems();
+        if(count>0 && items) {
+            if(nav&OV_BTN_DOWN) g_levelSel[depth]=(g_levelSel[depth]+1)%count;
+            else if(nav&OV_BTN_UP) g_levelSel[depth]=(g_levelSel[depth]+count-1)%count;
+            const MenuItem* selected=&items[g_levelSel[depth]];
+            if(nav&OV_BTN_LEFT) {
+                if(selected->type==MENU_SLIDER) g_levelSliders[depth][g_levelSel[depth]]=fmaxf(0.0f,g_levelSliders[depth][g_levelSel[depth]]-0.05f);
+                else if(selected->type==MENU_TOGGLE) g_levelValues[depth][g_levelSel[depth]]=false;
+            } else if(nav&OV_BTN_RIGHT) {
+                if(selected->type==MENU_SLIDER) g_levelSliders[depth][g_levelSel[depth]]=fminf(1.0f,g_levelSliders[depth][g_levelSel[depth]]+0.05f);
+                else if(selected->type==MENU_TOGGLE) g_levelValues[depth][g_levelSel[depth]]=true;
+            }
+            if(pressed&OV_BTN_CROSS) {
+                if(selected->type==MENU_BRANCH && selected->children && selected->childCount>0 && depth<2) {
+                    g_menuDepth=depth+1; g_levelSel[g_menuDepth]=0; g_levelScroll[g_menuDepth]=0.0f;
+                    g_levelSelectionVisual[g_menuDepth]=0.0f;
+                    memset(g_levelValues[g_menuDepth],0,sizeof(g_levelValues[g_menuDepth]));
+                    memset(g_levelSliders[g_menuDepth],0,sizeof(g_levelSliders[g_menuDepth]));
+                    g_subTransitionAt=sceKernelGetProcessTime();
+                } else if(selected->type==MENU_TOGGLE) {
+                    g_levelValues[depth][g_levelSel[depth]]=!g_levelValues[depth][g_levelSel[depth]];
+                } else if(selected->type==MENU_ACTION) {
+                    OvNotify("%s: UI entry only",selected->label);
+                }
+            }
         }
-        if(pressed&OV_BTN_CROSS) if(g_subSel!=3 && g_subSel!=5) g_subValues[g_submenu][g_subSel]=!g_subValues[g_submenu][g_subSel];
     } else {
         if(nav&OV_BTN_DOWN) g_sel=(g_sel+1)%12;
         else if(nav&OV_BTN_UP) g_sel=(g_sel+11)%12;
         if(pressed&OV_BTN_CROSS) {
-            g_submenu=g_sel; g_submenuDraw=g_sel; g_subSel=0;
-            g_subSelectionVisual=0.0f; g_subAnim=0.0f; g_subRootAnim=0.0f;
+            g_submenu=g_sel; g_submenuDraw=g_sel; g_menuDepth=1;
+            g_levelSel[1]=0; g_levelScroll[1]=0.0f; g_levelSelectionVisual[1]=0.0f;
+            memset(g_levelValues[1],0,sizeof(g_levelValues[1]));
+            memset(g_levelSliders[1],0,sizeof(g_levelSliders[1]));
+            g_subSel=0; g_subSelectionVisual=0.0f; g_subAnim=0.0f; g_subRootAnim=0.0f;
             g_subTransitionAt=sceKernelGetProcessTime();
         }
     }
@@ -1066,11 +1190,18 @@ ImDrawData* Frame(uint32_t w,uint32_t h) {
     g_subAnim+=(subTarget-g_subAnim)*(1.0f-expf(-io.DeltaTime*7.0f));
     g_subRootAnim+=(rootTarget-g_subRootAnim)*(1.0f-expf(-io.DeltaTime*7.0f));
     const float subSelStep=1.0f-expf(-io.DeltaTime*12.0f);
-    if(g_subSel<0) g_subSel=0; if(g_subSel>=kSubItemCount) g_subSel=kSubItemCount-1;
-    g_subSelectionVisual+=(float(g_subSel)-g_subSelectionVisual)*subSelStep;
-    if(g_subSelectionVisual<0.0f) g_subSelectionVisual=0.0f;
-    if(g_subSelectionVisual>(float)(kSubItemCount-1)) g_subSelectionVisual=(float)(kSubItemCount-1);
-    if(fabsf(float(g_subSel)-g_subSelectionVisual)<0.002f) g_subSelectionVisual=float(g_subSel);
+    if(g_submenu>=0) {
+        const int depth=(g_menuDepth<1)?1:(g_menuDepth>2?2:g_menuDepth);
+        const int count=CurrentMenuCount();
+        if(count>0) {
+            if(g_levelSel[depth]<0) g_levelSel[depth]=0;
+            if(g_levelSel[depth]>=count) g_levelSel[depth]=count-1;
+            g_levelSelectionVisual[depth]+=(float(g_levelSel[depth])-g_levelSelectionVisual[depth])*subSelStep;
+            if(g_levelSelectionVisual[depth]<0.0f) g_levelSelectionVisual[depth]=0.0f;
+            if(g_levelSelectionVisual[depth]>(float)(count-1)) g_levelSelectionVisual[depth]=(float)(count-1);
+            if(fabsf(float(g_levelSel[depth])-g_levelSelectionVisual[depth])<0.002f) g_levelSelectionVisual[depth]=(float)g_levelSel[depth];
+        }
+    }
     if(g_submenu<0 && g_subAnim<0.006f) g_submenuDraw=-1;
     for(int p=0;p<12;p++) for(int i=0;i<kSubItemCount;i++) {
         const float toggleGoal=g_subValues[p][i]?1.0f:0.0f;
