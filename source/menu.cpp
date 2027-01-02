@@ -120,22 +120,19 @@ static bool VerifyNotificationPngFile(const char* path) {
 }
 static bool EnsureNotificationIconFile() {
     static bool attempted = false;
-    static bool shellUiReady = false;
-    if (attempted) return shellUiReady;
+    static bool notificationIconReady = false;
+    if (attempted) return notificationIconReady;
     attempted = true;
 
-    const bool storageWritten = WriteSolaceLogoFile("/data/Solace/Images/Solace_icon.png");
-    const bool shellUiWritten = WriteSolaceLogoFile("/user/data/SOLACE_icon.png");
-    const bool storageVerified = storageWritten &&
-        VerifyNotificationPngFile("/data/Solace/Images/Solace_icon.png");
-    shellUiReady = shellUiWritten && VerifyNotificationPngFile("/user/data/SOLACE_icon.png");
+    // Keep the image in SOLACE's existing writable data directory. The
+    // /user/data alias is not available from this game's process on this setup.
+    const char* const iconPath = "/data/Solace/Images/Solace_icon.png";
+    const bool written = WriteSolaceLogoFile(iconPath);
+    notificationIconReady = written && VerifyNotificationPngFile(iconPath);
 
-    OvLog("[SOLACE] notification icon status: storage=%s, ShellUI=%s",
-          storageVerified ? "verified" : "failed",
-          shellUiReady ? "verified" : "failed");
-    // The notification uses /user/data, so only that exact copy determines
-    // whether the custom URI is safe to submit. The storage copy is independent.
-    return shellUiReady;
+    OvLog("[SOLACE] notification icon status: /data/Solace=%s",
+          notificationIconReady ? "verified" : "failed");
+    return notificationIconReady;
 }
 static void EnsureSolaceLogoTexture() {
     if (g_solaceLogoAttempted) return;
@@ -827,7 +824,7 @@ void Init() {
     static bool launchNotificationSent=false;
     if(!launchNotificationSent) {
         const bool customIconReady = EnsureNotificationIconFile();
-        const char* iconUri = customIconReady ? "file://user/data/SOLACE_icon.png" : "cxml://psnotification/tex_icon_system";
+        const char* iconUri = customIconReady ? "/data/Solace/Images/Solace_icon.png" : "cxml://psnotification/tex_icon_system";
         OrbisNotificationRequest request = {};
         request.type = NotificationRequest;
         request.targetId = -1;
