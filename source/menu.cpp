@@ -928,6 +928,40 @@ static void ResetAll() {
     g_page=PAGE_HOME; g_sel=0; g_viewMode=0; g_search[0]=0;
     OvNotify("Solace preferences reset");
 }
+static bool HandleSafeMenuAction(const char* label) {
+    if(!label) return false;
+    if(strcmp(label,"Save Configuration")==0) {
+        SaveConfig();
+        return true;
+    }
+    if(strcmp(label,"Load Configuration")==0) {
+        LoadConfig();
+        return true;
+    }
+    if(strcmp(label,"Reset Interface")==0) {
+        ResetAll();
+        return true;
+    }
+    if(strcmp(label,"Clear Notifications")==0) {
+        LockToast();
+        memset(g_toasts,0,sizeof(g_toasts));
+        memset(g_toastTimes,0,sizeof(g_toastTimes));
+        memset(g_toastQueue,0,sizeof(g_toastQueue));
+        g_toastCount=0;
+        g_toastHead=0;
+        g_toastTail=0;
+        g_toastForcedFadeAt=0;
+        UnlockToast();
+        return true;
+    }
+    if(strcmp(label,"Clear Search")==0) {
+        g_search[0]=0;
+        g_viewMode=0;
+        OvNotify("Search cleared");
+        return true;
+    }
+    return false;
+}
 static ImU32 Accent(int alpha) {
     return C(174,177,183,alpha);
 }
@@ -1146,7 +1180,8 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t,bool touchActive,uint16_t touchX
                 } else if(selected->type==MENU_TOGGLE) {
                     g_levelValues[depth][g_levelSel[depth]]=!g_levelValues[depth][g_levelSel[depth]];
                 } else if(selected->type==MENU_ACTION) {
-                    OvNotify("%s: UI entry only",selected->label);
+                    if(!HandleSafeMenuAction(selected->label))
+                        OvNotify("%s: not connected yet",selected->label);
                 }
             }
         }
