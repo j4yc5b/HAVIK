@@ -1141,8 +1141,6 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t,bool touchActive,uint16_t touchX
         return OV_BTN_CIRCLE;
     }
     if(!g_open) return 0;
-    if((g_submenu>=0 && g_subAnim<0.96f) || (g_submenu<0 && g_subAnim>0.04f))
-        return menuUsed;
 
     const uint64_t touchNow=sceKernelGetProcessTime();
     if(pressed&OV_BTN_TOUCHPAD) {
