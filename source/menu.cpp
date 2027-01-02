@@ -205,6 +205,8 @@ static char g_toasts[3][160] = {};
 static uint64_t g_toastTimes[3] = {};
 static uint64_t g_toastForcedFadeAt = 0;
 static int g_toastCount = 0;
+static float g_toastYVisual[3] = {};
+static bool g_toastYInitialized[3] = {};
 static volatile int g_toastLock = 0;
 static const char* kChoices[] = { "Default", "Compact", "Expanded" };
 static ImU32 C(int r,int g,int b,int a=255);
@@ -899,7 +901,15 @@ static void DrawToast(uint32_t w) {
         }
         if(a<0) a=0; if(a>1) a=1;
         const float x=stackX+(menuOnRight?-1.0f:1.0f)*(1.0f-a)*18.0f;
-        const float y=stackTop+i*(height+gap);
+        const float targetY=stackTop+i*(height+gap);
+        if(!g_toastYInitialized[i]) {
+            g_toastYVisual[i]=targetY;
+            g_toastYInitialized[i]=true;
+        } else {
+            const float stackMoveStep=1.0f-expf(-io.DeltaTime*4.0f);
+            g_toastYVisual[i]+=(targetY-g_toastYVisual[i])*stackMoveStep;
+        }
+        const float y=g_toastYVisual[i];
         ImDrawList* dl=ImGui::GetForegroundDrawList();
         const int alpha=(int)(246*a);
         dl->AddRectFilled(ImVec2(x,y),ImVec2(x+width,y+height),C(13,14,16,alpha),8.0f);
@@ -914,6 +924,7 @@ static void DrawToast(uint32_t w) {
         dl->AddRectFilled(ImVec2(x+10,y+height-4),ImVec2(x+width-10,y+height-2),C(61,64,70,(int)(205*a)),1.0f);
         dl->AddRectFilled(ImVec2(x+10,y+height-4),ImVec2(x+10+(width-20)*(1.0f-age/duration),y+height-2),C(190,193,199,(int)(235*a)),1.0f);
     }
+    for(int i=count;i<3;i++) g_toastYInitialized[i]=false;
 }
 static void ResetSetting(int page,int item) {
     if(page<0||page>=PAGE_COUNT||item<0||item>=12) return;
@@ -1227,7 +1238,7 @@ ImDrawData* Frame(uint32_t w,uint32_t h) {
     if(g_sel<0) g_sel=0; if(g_sel>11) g_sel=11;
     if(g_sel!=g_selectionTarget) g_selectionTarget=g_sel;
     const float selectionGoal=(float)g_selectionTarget;
-    const float selectionStep=1.0f-expf(-io.DeltaTime*18.0f);
+    const float selectionStep=1.0f-expf(-io.DeltaTime*34.0f);
     g_selectionVisual+=(selectionGoal-g_selectionVisual)*selectionStep;
     if(g_selectionVisual<0.0f) g_selectionVisual=0.0f;
     if(g_selectionVisual>11.0f) g_selectionVisual=11.0f;
@@ -1236,12 +1247,12 @@ ImDrawData* Frame(uint32_t w,uint32_t h) {
     const float speed=io.DeltaTime*(target<g_openAnim?closeSpeed:6.0f);
     const float toggleStep=1.0f-expf(-io.DeltaTime*15.0f);
     const bool enteringSubmenu=g_submenu>=0;
-    const bool delayElapsed=(g_subTransitionAt==0 || sceKernelGetProcessTime()-g_subTransitionAt>=100000);
-    const float subTarget=(enteringSubmenu&&delayElapsed)?1.0f:0.0f;
-    const float rootTarget=(!enteringSubmenu&&delayElapsed)?0.0f:(enteringSubmenu?1.0f:g_subRootAnim);
-    g_subAnim+=(subTarget-g_subAnim)*(1.0f-expf(-io.DeltaTime*7.0f));
-    g_subRootAnim+=(rootTarget-g_subRootAnim)*(1.0f-expf(-io.DeltaTime*7.0f));
-    const float subSelStep=1.0f-expf(-io.DeltaTime*12.0f);
+    const float subTarget=enteringSubmenu?1.0f:0.0f;
+    const float rootTarget=enteringSubmenu?1.0f:0.0f;
+    const float submenuFadeStep=1.0f-expf(-io.DeltaTime*10.0f);
+    g_subAnim+=(subTarget-g_subAnim)*submenuFadeStep;
+    g_subRootAnim+=(rootTarget-g_subRootAnim)*submenuFadeStep;
+    const float subSelStep=1.0f-expf(-io.DeltaTime*26.0f);
     if(g_submenu>=0) {
         const int depth=(g_menuDepth<1)?1:(g_menuDepth>2?2:g_menuDepth);
         const int count=CurrentMenuCount();
