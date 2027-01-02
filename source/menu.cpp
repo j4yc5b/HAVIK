@@ -484,7 +484,8 @@ static void DrawSubmenu(ImDrawList* dl, const ImVec2& menuPos, float menuW,
         "X  Select       LEFT / RIGHT  Adjust       CIRCLE  Back");
 }
 static void DrawMenu(uint32_t w,uint32_t h) {
-    const float baseW=(g_submenuDraw>=0 && g_subAnim>0.005f)?560.0f:384.0f;
+    // One stable trainer footprint for both root and category views.
+    const float baseW=560.0f;
     const float fitW=(float)w*0.90f/baseW;
     const float fitH=(float)h*0.90f/512.0f;
     float scale=fminf(1.0f,fminf(fitW,fitH));
@@ -493,100 +494,106 @@ static void DrawMenu(uint32_t w,uint32_t h) {
 
     const float mw=baseW*scale, mh=512.0f*scale;
     const float eased=g_openAnim*g_openAnim*(3.0f-2.0f*g_openAnim);
-    const float actualW=mw*(0.985f+0.015f*eased);
-    const float actualH=mh*(0.985f+0.015f*eased);
-    const float centeredX=((float)w-actualW)*0.5f;
-    const float centeredY=((float)h-actualH)*0.5f;
+    const float actualW=mw*(0.985f+0.015f*eased), actualH=mh*(0.985f+0.015f*eased);
+    const float centeredX=((float)w-actualW)*0.5f, centeredY=((float)h-actualH)*0.5f;
     if(!g_menuPositioned) { g_menuX=centeredX; g_menuY=centeredY; }
-    const float maxX=fmaxf(4.0f,(float)w-actualW-4.0f);
-    const float maxY=fmaxf(4.0f,(float)h-actualH-4.0f);
-    if(g_menuX<4.0f) g_menuX=4.0f;
-    if(g_menuX>maxX) g_menuX=maxX;
-    if(g_menuY<4.0f) g_menuY=4.0f;
-    if(g_menuY>maxY) g_menuY=maxY;
-    const float x=g_menuPositioned?g_menuX:centeredX;
-    const float y=g_menuPositioned?g_menuY:centeredY;
+    const float maxX=fmaxf(4.0f,(float)w-actualW-4.0f), maxY=fmaxf(4.0f,(float)h-actualH-4.0f);
+    if(g_menuX<4.0f) g_menuX=4.0f; if(g_menuX>maxX) g_menuX=maxX;
+    if(g_menuY<4.0f) g_menuY=4.0f; if(g_menuY>maxY) g_menuY=maxY;
+    const float x=g_menuPositioned?g_menuX:centeredX, y=g_menuPositioned?g_menuY:centeredY;
 
     ImGui::SetNextWindowPos(ImVec2(x,y),ImGuiCond_Always);
     ImGui::SetNextWindowSize(ImVec2(actualW,actualH),ImGuiCond_Always);
     ImGui::PushStyleVar(ImGuiStyleVar_Alpha,eased);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,ImVec2(0,0));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding,9.0f*scale);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding,10.0f*scale);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize,1.0f*scale);
-    ImGui::PushStyleColor(ImGuiCol_WindowBg,ImVec4(0.012f,0.012f,0.016f,1.0f));
-    ImGui::Begin("##HAVIK_CLASSIC_MENU",nullptr,ImGuiWindowFlags_NoTitleBar|ImGuiWindowFlags_NoResize|
+    ImGui::PushStyleColor(ImGuiCol_WindowBg,ImVec4(0.012f,0.018f,0.027f,0.91f));
+    ImGui::Begin("##HAVIK_TRAINER_MENU",nullptr,ImGuiWindowFlags_NoTitleBar|ImGuiWindowFlags_NoResize|
         ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoScrollbar|ImGuiWindowFlags_NoSavedSettings|
         ImGuiWindowFlags_NoCollapse|ImGuiWindowFlags_NoScrollWithMouse);
 
     ImDrawList* dl=ImGui::GetWindowDrawList();
     const ImVec2 p=ImGui::GetWindowPos();
-    const float headerH=56.0f*scale;
-    const float footerH=34.0f*scale;
-    const float sectionH=32.0f*scale;
+    const float headerH=54.0f*scale, footerH=36.0f*scale, sidebarW=190.0f*scale;
     const float footerY=p.y+actualH-footerH;
-    const float rowsY=p.y+headerH+sectionH;
-    const float rowH=(footerY-rowsY)/12.0f;
+    const float contentX=p.x+sidebarW+8.0f*scale;
+    const float contentW=actualW-sidebarW-16.0f*scale;
+    const float sectionY=p.y+headerH+8.0f*scale;
+    const float listY=sectionY+31.0f*scale;
+    const float listBottom=footerY-7.0f*scale;
+    const float rowH=(listBottom-listY)/12.0f;
+    const int alpha=(int)(238.0f*eased);
 
-    dl->AddRectFilled(p,ImVec2(p.x+actualW,p.y+actualH),C(5,5,7,255),9.0f*scale);
-    dl->AddRectFilledMultiColor(ImVec2(p.x+2.0f*scale,p.y+2.0f*scale),ImVec2(p.x+actualW-2.0f*scale,p.y+headerH),
-        C(54,0,230,255),C(112,0,245,255),C(67,0,220,255),C(42,0,190,255));
-    dl->AddRectFilled(ImVec2(p.x+2.0f*scale,p.y+headerH),ImVec2(p.x+actualW-2.0f*scale,p.y+actualH-2.0f*scale),C(7,7,9,255));
+    // Translucent shell and softly tinted header.
+    dl->AddRectFilled(p,ImVec2(p.x+actualW,p.y+actualH),C(12,17,25,238),10.0f*scale);
+    dl->AddRect(ImVec2(p.x,p.y),ImVec2(p.x+actualW,p.y+actualH),C(105,132,166,125),10.0f*scale,0,1.0f*scale);
+    dl->AddRectFilled(ImVec2(p.x+1.0f*scale,p.y+1.0f*scale),
+        ImVec2(p.x+actualW-1.0f*scale,p.y+headerH),C(30,12,54,245),10.0f*scale);
+    dl->AddRectFilled(ImVec2(p.x+1.0f*scale,p.y+headerH-9.0f*scale),
+        ImVec2(p.x+actualW-1.0f*scale,p.y+headerH),C(30,12,54,245));
+    dl->AddText(ImGui::GetFont(),25.0f*scale,ImVec2(p.x+17.0f*scale,p.y+10.0f*scale),C(255,255,255,alpha),"HAVIK");
+    dl->AddText(ImVec2(p.x+18.0f*scale,p.y+34.0f*scale),C(187,169,207,alpha),"GTA V  /  TRAINER");
+    const float statusX=p.x+actualW-70.0f*scale;
+    dl->AddRectFilled(ImVec2(statusX,p.y+14.0f*scale),ImVec2(statusX+55.0f*scale,p.y+35.0f*scale),C(34,92,74,225),10.0f*scale);
+    dl->AddCircleFilled(ImVec2(statusX+10.0f*scale,p.y+24.5f*scale),2.5f*scale,C(105,235,167,alpha));
+    dl->AddText(ImVec2(statusX+17.0f*scale,p.y+18.0f*scale),C(206,255,225,alpha),"USER");
 
-    const char* brand="HAVIK";
-    const float logoSize=29.0f*scale;
-    const ImVec2 logo=ImGui::CalcTextSize(brand);
-    const float logoW=logo.x*(logoSize/ImGui::GetFontSize());
-    const float logoX=p.x+(actualW-logoW)*0.5f;
-    dl->AddText(ImGui::GetFont(),logoSize,ImVec2(logoX+1.0f*scale,p.y+13.0f*scale+1.0f*scale),
-        C(28,0,80,180),brand);
-    dl->AddText(ImGui::GetFont(),logoSize,ImVec2(logoX,p.y+13.0f*scale),
-        C(255,255,255,255),brand);
-
-    dl->AddRectFilled(ImVec2(p.x,p.y+headerH),ImVec2(p.x+actualW,p.y+headerH+sectionH),C(9,9,11,255));
-    dl->AddText(ImVec2(p.x+14.0f*scale,p.y+headerH+10.0f*scale),C(242,242,245,255),"HAVIK");
-    char counter[16];
-    snprintf(counter,sizeof(counter),"%d/12",g_sel+1);
-    const ImVec2 countSize=ImGui::CalcTextSize(counter);
-    dl->AddText(ImVec2(p.x+actualW-countSize.x-14.0f*scale,p.y+headerH+10.0f*scale),
-        C(245,245,248,255),counter);
-    dl->AddLine(ImVec2(p.x,p.y+headerH+sectionH),ImVec2(p.x+actualW,p.y+headerH+sectionH),C(36,36,42,255),1.0f*scale);
-
-    // Draw the selection band at its interpolated position, including smooth wraparound.
-    float visualRow=fmodf(g_selectionVisual,12.0f);
-    if(visualRow<0.0f) visualRow+=12.0f;
-    const float highlightY=rowsY+visualRow*rowH;
-    dl->AddRectFilledMultiColor(ImVec2(p.x,highlightY),ImVec2(p.x+actualW,highlightY+rowH),
-        C(67,0,153,255),C(83,0,174,255),C(42,0,103,255),C(56,0,130,255));
-    dl->AddRectFilled(ImVec2(p.x+actualW-3.0f*scale,highlightY),ImVec2(p.x+actualW,highlightY+rowH),C(153,57,255,255));
-
+    // Persistent category rail. D-pad navigation and X-to-open remain unchanged.
+    dl->AddRectFilled(ImVec2(p.x+1.0f*scale,p.y+headerH),ImVec2(p.x+sidebarW,footerY),C(10,15,23,222));
+    dl->AddLine(ImVec2(p.x+sidebarW,p.y+headerH),ImVec2(p.x+sidebarW,footerY),C(111,0,180,160),1.0f*scale);
+    const float catTop=p.y+headerH+7.0f*scale, catBottom=footerY-7.0f*scale;
+    const float catH=(catBottom-catTop)/12.0f;
+    float visual=fmodf(g_selectionVisual,12.0f); if(visual<0.0f) visual+=12.0f;
+    const float selectedY=catTop+visual*catH;
+    dl->AddRectFilled(ImVec2(p.x+7.0f*scale,selectedY+1.0f*scale),
+        ImVec2(p.x+sidebarW-7.0f*scale,selectedY+catH-1.0f*scale),C(31,103,177,235),6.0f*scale);
+    dl->AddRectFilled(ImVec2(p.x+7.0f*scale,selectedY+4.0f*scale),
+        ImVec2(p.x+10.0f*scale,selectedY+catH-4.0f*scale),C(160,205,255,alpha),1.0f*scale);
     for(int i=0;i<12;i++) {
-        const float ry=rowsY+i*rowH;
-        const bool selected=(i==g_sel);
-        dl->AddText(ImVec2(p.x+14.0f*scale,ry+(rowH-13.0f*scale)*0.5f),
-            selected?C(255,255,255,255):C(221,221,225,255),kVisualCategories[i]);
-        if(!selected)
-            dl->AddLine(ImVec2(p.x+12.0f*scale,ry+rowH),ImVec2(p.x+actualW-10.0f*scale,ry+rowH),C(23,23,27,220),0.7f*scale);
+        const float ry=catTop+i*catH; const bool selected=(i==g_sel);
+        DrawRailIcon(dl,i,ImVec2(p.x+25.0f*scale,ry+catH*0.5f),12.5f*scale,
+            selected?C(255,255,255,alpha):C(166,181,201,220));
+        char category[40]; FitLabel(category,sizeof(category),kVisualCategories[i],sidebarW-54.0f*scale);
+        dl->AddText(ImVec2(p.x+43.0f*scale,ry+(catH-13.0f*scale)*0.5f),
+            selected?C(255,255,255,alpha):C(190,201,216,225),category);
     }
 
-    const float chevronY=footerY-13.0f*scale;
-    const float cx=p.x+actualW*0.5f;
-    dl->AddLine(ImVec2(cx-3.5f*scale,chevronY+2.0f*scale),ImVec2(cx,chevronY-2.0f*scale),C(225,225,232,230),1.1f*scale);
-    dl->AddLine(ImVec2(cx,chevronY-2.0f*scale),ImVec2(cx+3.5f*scale,chevronY+2.0f*scale),C(225,225,232,230),1.1f*scale);
-    dl->AddLine(ImVec2(cx-3.5f*scale,chevronY+7.0f*scale),ImVec2(cx,chevronY+11.0f*scale),C(225,225,232,230),1.1f*scale);
-    dl->AddLine(ImVec2(cx,chevronY+11.0f*scale),ImVec2(cx+3.5f*scale,chevronY+7.0f*scale),C(225,225,232,230),1.1f*scale);
+    // Right column lists the existing HAVIK settings for the selected category's parent page.
+    static const int pageMap[12]={PAGE_SELF,PAGE_ONLINE,PAGE_ONLINE,PAGE_VEHICLE,PAGE_VEHICLE,
+        PAGE_WORLD,PAGE_ONLINE,PAGE_HOME,PAGE_SELF,PAGE_SETTINGS,PAGE_SETTINGS,PAGE_SETTINGS};
+    const int page=pageMap[g_sel];
+    char heading[64]; snprintf(heading,sizeof(heading),"%s",kVisualCategories[g_sel]);
+    dl->AddText(ImVec2(contentX+7.0f*scale,sectionY+8.0f*scale),C(242,246,252,alpha),heading);
+    char counter[20]; snprintf(counter,sizeof(counter),"12/12");
+    const ImVec2 counterSize=ImGui::CalcTextSize(counter);
+    dl->AddText(ImVec2(p.x+actualW-counterSize.x-14.0f*scale,sectionY+8.0f*scale),C(177,193,214,alpha),counter);
+    dl->AddLine(ImVec2(contentX+7.0f*scale,listY-3.0f*scale),
+        ImVec2(p.x+actualW-10.0f*scale,listY-3.0f*scale),C(103,124,151,125),1.0f*scale);
+    for(int i=0;i<12;i++) {
+        const float ry=listY+i*rowH;
+        if(i==0) dl->AddRectFilled(ImVec2(contentX,ry+1.0f*scale),
+            ImVec2(p.x+actualW-8.0f*scale,ry+rowH-1.0f*scale),C(75,42,104,115),5.0f*scale);
+        char label[64]; FitLabel(label,sizeof(label),kLabels[page][i],contentW-26.0f*scale);
+        dl->AddText(ImVec2(contentX+12.0f*scale,ry+(rowH-13.0f*scale)*0.5f),
+            i==0?C(255,255,255,alpha):C(222,230,240,225),label);
+        if(i>0) dl->AddLine(ImVec2(contentX+8.0f*scale,ry+rowH),
+            ImVec2(p.x+actualW-12.0f*scale,ry+rowH),C(54,63,77,105),0.7f*scale);
+    }
+    dl->AddText(ImVec2(contentX+8.0f*scale,footerY-21.0f*scale),C(169,181,199,alpha),
+        "Press X to open this category");
 
-    dl->AddRectFilled(ImVec2(p.x,footerY),ImVec2(p.x+actualW,p.y+actualH),C(5,5,7,255));
-    dl->AddRectFilled(ImVec2(p.x,footerY),ImVec2(p.x+actualW,footerY+2.0f*scale),C(111,0,255,255));
-    char desc[96];
-    FitLabel(desc,sizeof(desc),kVisualDescriptions[g_sel],actualW-14.0f*scale);
-    dl->AddText(ImVec2(p.x+5.0f*scale,footerY+13.0f*scale),C(230,230,235,255),desc);
-
+    // Footer and drag-mode indicator.
+    dl->AddRectFilled(ImVec2(p.x,footerY),ImVec2(p.x+actualW,p.y+actualH),C(8,12,19,240));
+    dl->AddLine(ImVec2(p.x,footerY),ImVec2(p.x+actualW,footerY),C(111,0,255,145),1.0f*scale);
+    dl->AddText(ImVec2(p.x+12.0f*scale,footerY+12.0f*scale),C(221,231,244,alpha),
+        "D-PAD  Navigate       X  Open       CIRCLE  Back");
     if(g_dragMode) {
         dl->AddRect(ImVec2(p.x+actualW-49.0f*scale,p.y+5.0f*scale),
-                    ImVec2(p.x+actualW-5.0f*scale,p.y+23.0f*scale),C(220,205,255,230),2.0f*scale,0,1.0f*scale);
+            ImVec2(p.x+actualW-5.0f*scale,p.y+23.0f*scale),C(220,205,255,230),2.0f*scale,0,1.0f*scale);
         dl->AddText(ImVec2(p.x+actualW-43.0f*scale,p.y+8.0f*scale),C(255,255,255,255),"MOVE");
     }
-    dl->AddRect(p,ImVec2(p.x+actualW,p.y+actualH),C(66,35,117,245),9.0f*scale,0,1.0f*scale);
+    dl->AddRect(p,ImVec2(p.x+actualW,p.y+actualH),C(108,55,160,190),10.0f*scale,0,1.0f*scale);
     DrawSubmenu(dl,p,actualW,actualH,scale);
 
     ImGui::End();
@@ -788,7 +795,7 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t,bool touchActive,uint16_t touchX
             g_touchClickPending=false;
             g_dragTouching=false;
             if(g_dragMode) {
-                const float dragW=(g_submenu>=0)?560.0f:384.0f;
+                const float dragW=560.0f;
                 float fitW=(float)g_screenW*0.90f/dragW;
                 float fitH=(float)g_screenH*0.90f/512.0f;
                 float scale=fminf(1.0f,fminf(fitW,fitH));
