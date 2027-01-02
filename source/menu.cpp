@@ -395,49 +395,95 @@ static void DrawSubmenu(ImDrawList* dl, const ImVec2& menuPos, float menuW,
     if(g_submenuDraw<0 || g_submenuDraw>=12 || g_subAnim<=0.005f) return;
     const int page=g_submenuDraw;
     const float px=menuPos.x, py=menuPos.y;
-    const int alpha=(int)(248.0f*g_subAnim);
-    const ImVec2 a(px,py), b(px+menuW,py+menuH);
-    dl->AddRectFilled(a,b,C(13,10,19,alpha),5.5f*scale);
-    dl->AddRect(a,b,C(125,69,173,alpha),5.5f*scale,0,1.0f*scale);
-    dl->AddRectFilled(ImVec2(px+1.0f*scale,py+1.0f*scale),
-        ImVec2(px+menuW-1.0f*scale,py+35.0f*scale),C(28,17,40,alpha),5.0f*scale);
-    dl->AddRectFilled(ImVec2(px+1.0f*scale,py+27.0f*scale),
-        ImVec2(px+menuW-1.0f*scale,py+36.0f*scale),C(28,17,40,alpha));
-    const char* title=kVisualCategories[page];
-    const ImVec2 titleSize=ImGui::CalcTextSize(title);
-    dl->AddText(ImVec2(px+(menuW-titleSize.x)*0.5f,py+11.0f*scale),C(246,237,255,alpha),title);
-    dl->AddLine(ImVec2(px+9.0f*scale,py+37.0f*scale),
-        ImVec2(px+menuW-9.0f*scale,py+37.0f*scale),C(105,67,133,(int)(180*g_subAnim)),1.0f*scale);
-    const float rowTop=py+49.0f*scale, subRowH=(menuH-88.0f*scale)/(float)kSubItemCount;
+    const int alpha=(int)(255.0f*g_subAnim);
+    const float headerH=56.0f*scale;
+    const float sectionH=32.0f*scale;
+    const float footerH=34.0f*scale;
+    const float footerY=py+menuH-footerH;
+    const float rowsY=py+headerH+sectionH;
+    const float rowH=(footerY-rowsY)/(float)kSubItemCount;
+
+    // Match the main menu's panel, violet header, section strip and footer.
+    dl->AddRectFilled(ImVec2(px,py),ImVec2(px+menuW,py+menuH),C(5,5,7,alpha));
+    dl->AddRectFilledMultiColor(ImVec2(px,py),ImVec2(px+menuW,py+headerH),
+        C(54,0,230,alpha),C(112,0,245,alpha),C(67,0,220,alpha),C(42,0,190,alpha));
+    dl->AddRectFilled(ImVec2(px,py+headerH),ImVec2(px+menuW,py+menuH),C(7,7,9,alpha));
+
+    const char* brand="HAVIK";
+    const float logoSize=29.0f*scale;
+    const ImVec2 logo=ImGui::CalcTextSize(brand);
+    const float logoW=logo.x*(logoSize/ImGui::GetFontSize());
+    const float logoX=px+(menuW-logoW)*0.5f;
+    dl->AddText(ImGui::GetFont(),logoSize,ImVec2(logoX+1.0f*scale,py+14.0f*scale),
+        C(28,0,80,(int)(180*g_subAnim)),brand);
+    dl->AddText(ImGui::GetFont(),logoSize,ImVec2(logoX,py+13.0f*scale),
+        C(255,255,255,alpha),brand);
+
+    dl->AddRectFilled(ImVec2(px,py+headerH),ImVec2(px+menuW,py+headerH+sectionH),C(9,9,11,alpha));
+    dl->AddText(ImVec2(px+14.0f*scale,py+headerH+10.0f*scale),
+        C(242,242,245,alpha),kVisualCategories[page]);
+    char counter[16];
+    snprintf(counter,sizeof(counter),"%d/%d",g_subSel+1,kSubItemCount);
+    const ImVec2 countSize=ImGui::CalcTextSize(counter);
+    dl->AddText(ImVec2(px+menuW-countSize.x-14.0f*scale,py+headerH+10.0f*scale),
+        C(245,245,248,alpha),counter);
+    dl->AddLine(ImVec2(px,py+headerH+sectionH),ImVec2(px+menuW,py+headerH+sectionH),
+        C(36,36,42,alpha),1.0f*scale);
+
+    const float highlightY=rowsY+(float)g_subSel*rowH;
+    dl->AddRectFilledMultiColor(ImVec2(px,highlightY),ImVec2(px+menuW,highlightY+rowH),
+        C(67,0,153,alpha),C(83,0,174,alpha),C(42,0,103,alpha),C(56,0,130,alpha));
+    dl->AddRectFilled(ImVec2(px+menuW-3.0f*scale,highlightY),
+        ImVec2(px+menuW,highlightY+rowH),C(153,57,255,alpha));
+
     for(int i=0;i<kSubItemCount;i++) {
-        const float ry=rowTop+(float)i*subRowH;
-        const ImVec2 ra(px+8.0f*scale,ry), rb(px+menuW-8.0f*scale,ry+subRowH-5.0f*scale);
-        if(i==g_subSel) {
-            dl->AddRectFilled(ra,rb,C(88,43,126,(int)(210*g_subAnim)),3.5f*scale);
-            dl->AddRect(ra,rb,C(184,126,226,(int)(150*g_subAnim)),3.5f*scale,0,0.8f*scale);
-        }
-        dl->AddText(ImVec2(px+16.0f*scale,ry+((subRowH-16.0f*scale)*0.5f)),
-            C(i==g_subSel?255:213,i==g_subSel?250:205,i==g_subSel?255:222,alpha),kSubLabels[i]);
+        const float ry=rowsY+(float)i*rowH;
+        const bool selected=(i==g_subSel);
+        dl->AddText(ImVec2(px+14.0f*scale,ry+(rowH-13.0f*scale)*0.5f),
+            selected?C(255,255,255,alpha):C(221,221,225,alpha),kSubLabels[i]);
+
         if(i==3 || i==5) {
             const float trackW=58.0f*scale, trackH=3.0f*scale;
-            const float tx=px+menuW-trackW-12.0f*scale, ty=ry+subRowH*0.5f;
+            const float tx=px+menuW-trackW-14.0f*scale, ty=ry+rowH*0.5f;
             dl->AddRectFilled(ImVec2(tx,ty),ImVec2(tx+trackW,ty+trackH),C(67,55,78,alpha),1.5f*scale);
             const float value=g_subSliderAnim[page][i];
-            dl->AddRectFilled(ImVec2(tx,ty),ImVec2(tx+trackW*value,ty+trackH),C(190,111,244,alpha),1.5f*scale);
+            dl->AddRectFilled(ImVec2(tx,ty),ImVec2(tx+trackW*value,ty+trackH),
+                C(190,111,244,alpha),1.5f*scale);
         } else {
-            const float box=15.0f*scale, bx=px+menuW-28.0f*scale;
-            const float by=ry+(subRowH-15.0f*scale)*0.5f, inset=3.0f*scale;
-            dl->AddRect(ImVec2(bx,by),ImVec2(bx+box,by+box),C(174,151,190,alpha),2.0f*scale,0,1.0f*scale);
+            const float box=15.0f*scale, bx=px+menuW-29.0f*scale;
+            const float by=ry+(rowH-15.0f*scale)*0.5f, inset=3.0f*scale;
+            dl->AddRect(ImVec2(bx,by),ImVec2(bx+box,by+box),
+                C(174,151,190,alpha),2.0f*scale,0,1.0f*scale);
             const float fill=g_subToggleAnim[page][i];
-            if(fill>0.005f) dl->AddRectFilled(ImVec2(bx+inset,by+inset),ImVec2(bx+box-inset,by+box-inset),
+            if(fill>0.005f) dl->AddRectFilled(ImVec2(bx+inset,by+inset),
+                ImVec2(bx+box-inset,by+box-inset),
                 C(174,105,231,(int)(255.0f*fill*g_subAnim)),1.0f*scale);
         }
+        if(!selected)
+            dl->AddLine(ImVec2(px+12.0f*scale,ry+rowH),
+                ImVec2(px+menuW-10.0f*scale,ry+rowH),C(23,23,27,(int)(220*g_subAnim)),0.7f*scale);
     }
-    const char* hint="X TOGGLE   LEFT/RIGHT ADJUST";
-    const ImVec2 hs=ImGui::CalcTextSize(hint);
-    dl->AddText(ImVec2(px+(menuW-hs.x*scale)*0.5f,py+menuH-17.0f*scale),C(163,146,181,(int)(alpha*0.9f)),hint);
-}
 
+    const float chevronY=footerY-13.0f*scale, cx=px+menuW*0.5f;
+    dl->AddLine(ImVec2(cx-3.5f*scale,chevronY+2.0f*scale),ImVec2(cx,chevronY-2.0f*scale),
+        C(225,225,232,(int)(230*g_subAnim)),1.1f*scale);
+    dl->AddLine(ImVec2(cx,chevronY-2.0f*scale),ImVec2(cx+3.5f*scale,chevronY+2.0f*scale),
+        C(225,225,232,(int)(230*g_subAnim)),1.1f*scale);
+    dl->AddLine(ImVec2(cx-3.5f*scale,chevronY+7.0f*scale),ImVec2(cx,chevronY+11.0f*scale),
+        C(225,225,232,(int)(230*g_subAnim)),1.1f*scale);
+    dl->AddLine(ImVec2(cx,chevronY+11.0f*scale),ImVec2(cx+3.5f*scale,chevronY+7.0f*scale),
+        C(225,225,232,(int)(230*g_subAnim)),1.1f*scale);
+
+    dl->AddRectFilled(ImVec2(px,footerY),ImVec2(px+menuW,py+menuH),C(5,5,7,alpha));
+    dl->AddRectFilled(ImVec2(px,footerY),ImVec2(px+menuW,footerY+2.0f*scale),C(111,0,255,alpha));
+    const char* hint="X  /  TOGGLE OPTION     LEFT/RIGHT  /  ADJUST";
+    ImVec2 hintSize=ImGui::CalcTextSize(hint);
+    if(hintSize.x>menuW-12.0f*scale) hint="X TOGGLE  /  LEFT-RIGHT ADJUST";
+    dl->AddText(ImVec2(px+7.0f*scale,footerY+13.0f*scale),
+        C(230,230,235,alpha),hint);
+    dl->AddRect(ImVec2(px,py),ImVec2(px+menuW,py+menuH),C(66,35,117,alpha),
+        1.0f*scale,0,1.0f*scale);
+}
 static void DrawMenu(uint32_t w,uint32_t h) {
     const float fitW=(float)w*0.90f/384.0f;
     const float fitH=(float)h*0.90f/512.0f;
