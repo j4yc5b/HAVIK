@@ -734,8 +734,8 @@ static void DrawToast(uint32_t w) {
     if(age<0.18f) a=age/0.18f;
     else if(age>duration-0.55f) a=(duration-age)/0.55f;
     if(a<0) a=0; if(a>1) a=1;
-    const float width=286.0f, height=58.0f;
-    const float x=24.0f-(1.0f-a)*14.0f, y=24.0f;
+    const float width=322.0f, height=68.0f;
+    const float x=26.0f-(1.0f-a)*18.0f, y=26.0f;
     ImDrawList* dl=ImGui::GetForegroundDrawList();
     const int alpha=(int)(246*a);
     dl->AddRectFilled(ImVec2(x,y),ImVec2(x+width,y+height),C(13,14,16,alpha),8.0f);
