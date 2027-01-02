@@ -38,7 +38,6 @@ static bool g_open = false;
 static int g_page = PAGE_HOME;
 static int g_sel = 0;
 static int g_submenu = -1;
-static int g_submenuDraw = -1;
 static int g_subSel = 0;
 static int g_railSel = 0;
 static bool g_railFocus = false;
@@ -59,8 +58,6 @@ static uint32_t g_prevButtons = 0;
 static uint64_t g_circleDownAt = 0;
 static bool g_circleTracking = false;
 static bool g_circleLongFired = false;
-static uint32_t g_releaseGate = 0;
-static int g_subLastSel[12] = {};
 static float g_openAnim = 0.0f;
 static char g_toast[160] = {};
 static uint64_t g_toastAt = 0;
@@ -80,46 +77,8 @@ static bool g_searchKeyboard = false;
 static int g_keyboardSel = 0;
 static float g_pageAnim = 1.0f;
 static float g_subAnim = 0.0f;
-static const int kSubItemCount = 6;
-static const char* kSubLabels[kSubItemCount] = { "Example toggle", "Display indicator", "Show notification", "Effect intensity", "Advanced option", "Overlay opacity" };
-static bool g_subValues[12][kSubItemCount] = {};
-static float g_subToggleAnim[12][kSubItemCount] = {};
-static float g_subSliders[12][kSubItemCount] = { {0,0,0,0.50f,0,0.75f} };
-static float g_subSliderAnim[12][kSubItemCount] = { {0,0,0,0.50f,0,0.75f} };
 static float g_viewScroll = 0.0f;
 static int g_configSlot = 0;
-static char g_moneyAmount[24] = "0";
-static uint16_t g_imeText[16] = {};
-static bool g_imeActive = false;
-struct HavikImeSetting {
-    uint32_t userId;
-    int32_t type;
-    uint64_t supportedLanguages;
-    int32_t enterLabel;
-    int32_t inputMethod;
-    void* filter;
-    uint32_t option;
-    uint32_t maxTextLength;
-    uint16_t* inputTextBuffer;
-    float posx, posy;
-    int32_t horizontalAlignment, verticalAlignment;
-    const uint16_t* placeholder;
-    const uint16_t* title;
-    int8_t reserved[16];
-};
-struct HavikImeResult { int32_t endstatus; int8_t reserved[12]; };
-typedef int32_t (*HavikImeInitFn)(const HavikImeSetting*, void*);
-typedef int32_t (*HavikImeStatusFn)();
-typedef int32_t (*HavikImeResultFn)(HavikImeResult*);
-typedef int32_t (*HavikImeTermFn)();
-typedef int32_t (*HavikCommonInitFn)();
-typedef int32_t (*HavikGetUserFn)(int32_t*);
-static HavikImeInitFn g_imeInit = nullptr;
-static HavikImeStatusFn g_imeStatus = nullptr;
-static HavikImeResultFn g_imeGetResult = nullptr;
-static HavikImeTermFn g_imeTerm = nullptr;
-static HavikGetUserFn g_getForegroundUser = nullptr;
-static bool g_commonDialogInitAttempted = false;
 static float g_toastDuration = 3.2f;
 static uint64_t g_optionsDownAt = 0;
 static bool g_optionsTracking = false, g_optionsLongFired = false;
@@ -147,7 +106,7 @@ static void SaveConfig() {
     memcpy(cfg.lastSel, g_lastSel, sizeof(g_lastSel));
     cfg.page = g_page;
     cfg.profileSlot = g_configSlot;
-    char configPath[64]; snprintf(configPath,sizeof(configPath),"/data/HAVIK/config/HAVIK_%d.cfg",g_configSlot+1);
+    char configPath[40]; snprintf(configPath,sizeof(configPath),"/data/HAVIK_%d.cfg",g_configSlot+1);
     int fd = sceKernelOpen(configPath, 0x601, 0777);
     if (fd < 0) { OvNotify("Could not save HAVIK config"); return; }
     int written=0;
@@ -161,14 +120,8 @@ static void SaveConfig() {
 }
 static void LoadConfig(bool quiet=false) {
     HavikConfig cfg = {};
-    char configPath[64]; snprintf(configPath,sizeof(configPath),"/data/HAVIK/config/HAVIK_%d.cfg",g_configSlot+1);
+    char configPath[40]; snprintf(configPath,sizeof(configPath),"/data/HAVIK_%d.cfg",g_configSlot+1);
     int fd = sceKernelOpen(configPath, 0, 0);
-    if (fd < 0) {
-        char legacyPath[40];
-        snprintf(legacyPath, sizeof(legacyPath), "/data/HAVIK_%d.cfg", g_configSlot + 1);
-        fd = sceKernelOpen(legacyPath, 0, 0);
-        if (fd >= 0) OvLog("[STORAGE] loaded legacy config; next save will use /data/HAVIK/config");
-    }
     if (fd < 0) { if(!quiet) OvNotify("No saved HAVIK config found"); return; }
     const int n = (int)sceKernelRead(fd, &cfg, sizeof(cfg));
     sceKernelClose(fd);
@@ -285,110 +238,7 @@ static void DrawKeyboard(ImDrawList* dl, float x, float y, float w) {
         else strcpy(label,"OK");
         dl->AddText(ImVec2(kx+5,ky+5),i==g_keyboardSel?C(255,255,255):C(205,190,218),label);
     }
-    dl->AddText(ImVec2(px+12,py+180),C(166,148,187),"D-PAD MOVE   X TYPE   SQUARE DONE");
-}
-
-
-static bool ResolveNativeIme() {
-    if (!g_imeInit) g_imeInit = (HavikImeInitFn)OvResolve("libSceImeDialog", "sceImeDialogInit");
-    if (!g_imeStatus) g_imeStatus = (HavikImeStatusFn)OvResolve("libSceImeDialog", "sceImeDialogGetStatus");
-    if (!g_imeGetResult) g_imeGetResult = (HavikImeResultFn)OvResolve("libSceImeDialog", "sceImeDialogGetResult");
-    if (!g_imeTerm) g_imeTerm = (HavikImeTermFn)OvResolve("libSceImeDialog", "sceImeDialogTerm");
-    if (!g_getForegroundUser) g_getForegroundUser = (HavikGetUserFn)OvResolve("libSceUserService", "sceUserServiceGetForegroundUser");
-    if (!g_commonDialogInitAttempted) {
-        g_commonDialogInitAttempted = true;
-        HavikCommonInitFn commonInit = (HavikCommonInitFn)OvResolve("libSceCommonDialog", "sceCommonDialogInitialize");
-        if (commonInit) {
-            const int32_t rc = commonInit();
-            OvLog("[HAVIK][IME] common dialog init rc=%d", rc);
-        } else {
-            OvLog("[HAVIK][IME] common dialog init symbol unavailable");
-        }
-    }
-    return g_imeInit && g_imeStatus && g_imeGetResult && g_imeTerm && g_getForegroundUser;
-}
-static void OpenAmountKeyboard() {
-    if (g_imeActive) return;
-    if (!ResolveNativeIme()) {
-        OvNotify("PS4 keyboard API unavailable");
-        OvLog("[HAVIK][IME] required IME symbols unavailable");
-        return;
-    }
-    int32_t userId = 0;
-    if (g_getForegroundUser(&userId) < 0 || userId <= 0) {
-        OvNotify("Could not identify PS4 user");
-        OvLog("[HAVIK][IME] foreground user lookup failed");
-        return;
-    }
-    memset(g_imeText, 0, sizeof(g_imeText));
-    size_t n = strlen(g_moneyAmount);
-    if (n > 10) n = 10;
-    for (size_t i = 0; i < n; ++i) g_imeText[i] = (uint16_t)g_moneyAmount[i];
-    static const uint16_t title[] = {'E','n','t','e','r',' ','a','m','o','u','n','t',0};
-    static const uint16_t placeholder[] = {'0',0};
-    HavikImeSetting setting = {};
-    setting.userId = (uint32_t)userId;
-    setting.type = 4; // ORBIS_TYPE_NUMBER
-    setting.enterLabel = 0;
-    setting.maxTextLength = 15;
-    setting.inputTextBuffer = g_imeText;
-    setting.posx = 960.0f;
-    setting.posy = 540.0f;
-    setting.horizontalAlignment = 1;
-    setting.verticalAlignment = 1;
-    setting.placeholder = placeholder;
-    setting.title = title;
-    const int32_t rc = g_imeInit(&setting, nullptr);
-    if (rc < 0) {
-        OvNotify("Could not open PS4 keyboard (%d)", rc);
-        OvLog("[HAVIK][IME] sceImeDialogInit failed rc=%d", rc);
-        return;
-    }
-    g_imeActive = true;
-    OvNotify("PS4 keyboard opened");
-    OvLog("[HAVIK][IME] numeric keyboard opened");
-}
-static bool PollAmountKeyboard() {
-    if (!g_imeActive || !g_imeStatus) return false;
-    const int32_t status = g_imeStatus();
-    if (status == 1) return true; // ORBIS_DIALOG_STATUS_RUNNING
-    if (status != 2) return true; // wait for a stable STOPPED state
-    HavikImeResult result = {};
-    const int32_t resultRc = g_imeGetResult(&result);
-    if (resultRc >= 0 && result.endstatus == 0) {
-        char parsed[16] = {};
-        size_t out = 0;
-        bool valid = true;
-        uint64_t amount = 0;
-        for (size_t i = 0; i < 16 && g_imeText[i]; ++i) {
-            const uint16_t ch = g_imeText[i];
-            if (ch < '0' || ch > '9' || out >= 15) { valid = false; break; }
-            amount = amount * 10u + (uint64_t)(ch - '0');
-            parsed[out++] = (char)ch;
-        }
-        if (valid && out > 0) {
-            const bool clamped = amount > 2147483647ULL;
-            if (clamped) amount = 2147483647ULL;
-            snprintf(g_moneyAmount, sizeof(g_moneyAmount), "%llu",
-                (unsigned long long)amount);
-            if (clamped) {
-                OvNotify("Amount capped at 2147483647");
-                OvLog("[HAVIK][IME] input exceeded signed 32-bit max; clamped to 2147483647");
-            } else {
-                OvNotify("Amount entered: %s", g_moneyAmount);
-                OvLog("[HAVIK][IME] numeric input accepted (%u digits)", (unsigned)out);
-            }
-        } else {
-            OvNotify("Amount cancelled or invalid");
-            OvLog("[HAVIK][IME] numeric input rejected");
-        }
-    } else {
-        OvNotify("Amount entry cancelled");
-        OvLog("[HAVIK][IME] dialog cancelled rc=%d status=%d", resultRc, result.endstatus);
-    }
-    g_imeTerm();
-    g_imeActive = false;
-    return true;
+    dl->AddText(ImVec2(px+12,py+180),C(166,148,187),"D-PAD MOVE   X TYPE   TRIANGLE DELETE   SQUARE DONE");
 }
 
 static uint32_t NavigationRepeat(uint32_t buttons, uint32_t pressed) {
@@ -530,73 +380,6 @@ static const char* kVisualDescriptions[12] = {
     "Lua section overview.",
     "HAVIK interface settings."
 };
-
-static void DrawSubmenu(ImDrawList* dl, const ImVec2& menuPos, float menuW, float menuY,
-                        float menuH, float scale, float rowsY, float rowH, uint32_t screenW) {
-    if(g_submenuDraw<0 || g_submenuDraw>=12 || g_subAnim<=0.005f) return;
-    const int drawPage=g_submenuDraw;
-    const float panelW=menuW, panelH=menuH;
-    const float px=menuPos.x, py=menuY;
-    const int alpha=(int)(248.0f*g_subAnim);
-    const ImVec2 a(px,py), b(px+panelW,py+panelH);
-    dl->AddRectFilled(ImVec2(px+2,py+3),ImVec2(px+panelW+2,py+panelH+3),C(0,0,0,(int)(110*g_subAnim)),6.0f*scale);
-    dl->AddRectFilled(a,b,C(13,10,19,alpha),5.5f*scale);
-    dl->AddRect(a,b,C(125,69,173,alpha),5.5f*scale,0,1.0f*scale);
-    dl->AddRectFilled(ImVec2(px+1.0f*scale,py+1.0f*scale),
-        ImVec2(px+panelW-1.0f*scale,py+35.0f*scale),C(28,17,40,alpha),5.0f*scale);
-    dl->AddRectFilled(ImVec2(px+1.0f*scale,py+27.0f*scale),
-        ImVec2(px+panelW-1.0f*scale,py+36.0f*scale),C(28,17,40,alpha));
-    const char* title=kVisualCategories[drawPage];
-    const ImVec2 titleSize=ImGui::CalcTextSize(title);
-    dl->AddText(ImVec2(px+(panelW-titleSize.x)*0.5f,py+11.0f*scale),
-        C(246,237,255,alpha),title);
-    dl->AddLine(ImVec2(px+9.0f*scale,py+37.0f*scale),
-        ImVec2(px+panelW-9.0f*scale,py+37.0f*scale),C(105,67,133,(int)(180*g_subAnim)),1.0f*scale);
-    const float rowTop=py+49.0f*scale, rowHSub=(panelH-88.0f*scale)/(float)kSubItemCount;
-    for(int i=0;i<kSubItemCount;i++) {
-        const float ry=rowTop+(float)i*rowHSub;
-        const ImVec2 ra(px+8.0f*scale,ry), rb(px+panelW-8.0f*scale,ry+rowHSub-5.0f*scale);
-        if(i==g_subSel) {
-            dl->AddRectFilled(ra,rb,C(88,43,126,(int)(210*g_subAnim)),3.5f*scale);
-            dl->AddRect(ra,rb,C(184,126,226,(int)(150*g_subAnim)),3.5f*scale,0,0.8f*scale);
-        }
-        const char* rowLabel = (drawPage==6 && i==4) ? "Money amount" :
-            (drawPage==11 && i==0) ? "Remember submenu selection" : kSubLabels[i];
-        dl->AddText(ImVec2(px+16.0f*scale,ry+((rowHSub-16.0f*scale)*0.5f)),
-            C(i==g_subSel?255:213,i==g_subSel?250:205,i==g_subSel?255:222,alpha),rowLabel);
-        if(drawPage==11 && i==0) {
-            const char* state=g_values[PAGE_SETTINGS][4]?"ON":"OFF";
-            const ImVec2 stateSize=ImGui::CalcTextSize(state);
-            dl->AddText(ImVec2(px+panelW-stateSize.x-14.0f*scale,ry+7.0f*scale),C(220,180,255,alpha),state);
-        } else if(drawPage==6 && i==4) {
-            const ImVec2 valueSize=ImGui::CalcTextSize(g_moneyAmount);
-            dl->AddText(ImVec2(px+panelW-valueSize.x-13.0f*scale,ry+((rowHSub-16.0f*scale)*0.5f)),
-                C(220,180,255,alpha),g_moneyAmount);
-        } else if(i==3 || i==5) {
-            const float trackW=58.0f*scale, trackH=3.0f*scale;
-            const float tx=px+panelW-trackW-12.0f*scale, ty=ry+rowHSub*0.5f;
-            dl->AddRectFilled(ImVec2(tx,ty),ImVec2(tx+trackW,ty+trackH),C(67,55,78,alpha),1.5f*scale);
-            const float value=g_subSliderAnim[drawPage][i];
-            dl->AddRectFilled(ImVec2(tx,ty),ImVec2(tx+trackW*value,ty+trackH),
-                C(190,111,244,alpha),1.5f*scale);
-        } else {
-            const float box=15.0f*scale;
-            const float bx=px+panelW-28.0f*scale, by=ry+(rowHSub-15.0f*scale)*0.5f;
-            dl->AddRect(ImVec2(bx,by),ImVec2(bx+box,by+box),C(174,151,190,alpha),2.0f*scale,0,1.0f*scale);
-            const float inset=3.0f*scale;
-            const float fill=g_subToggleAnim[drawPage][i];
-            if(fill>0.005f) {
-                dl->AddRectFilled(ImVec2(bx+inset,by+inset),ImVec2(bx+box-inset,by+box-inset),
-                    C(174,105,231,(int)(255.0f*fill*g_subAnim)),1.0f*scale);
-            }
-        }
-    }
-    const char* hint=(drawPage==11 && g_subSel==0)?"X TOGGLE   REMEMBER SELECTION":"X TOGGLE   LEFT/RIGHT ADJUST";
-    const ImVec2 hs=ImGui::CalcTextSize(hint);
-    dl->AddText(ImVec2(px+(panelW-hs.x*scale)*0.5f,py+panelH-17.0f*scale),
-        C(163,146,181,(int)(alpha*0.9f)),hint);
-}
-
 static void DrawMenu(uint32_t w,uint32_t h) {
     const float fitW=(float)w*0.90f/384.0f;
     const float fitH=(float)h*0.90f/512.0f;
@@ -624,7 +407,7 @@ static void DrawMenu(uint32_t w,uint32_t h) {
     ImGui::SetNextWindowSize(ImVec2(actualW,actualH),ImGuiCond_Always);
     ImGui::PushStyleVar(ImGuiStyleVar_Alpha,eased);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,ImVec2(0,0));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding,5.5f*scale);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding,1.5f*scale);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize,1.0f*scale);
     ImGui::PushStyleColor(ImGuiCol_WindowBg,ImVec4(0.012f,0.012f,0.016f,1.0f));
     ImGui::Begin("##HAVIK_CLASSIC_MENU",nullptr,ImGuiWindowFlags_NoTitleBar|ImGuiWindowFlags_NoResize|
@@ -640,18 +423,10 @@ static void DrawMenu(uint32_t w,uint32_t h) {
     const float rowsY=p.y+headerH+sectionH;
     const float rowH=(footerY-rowsY)/12.0f;
 
-    const float cornerRadius=5.5f*scale;
-    const float edgeInset=1.25f*scale;
-    const ImVec2 panelMin=p;
-    const ImVec2 panelMax(p.x+actualW,p.y+actualH);
-    // Rounded base provides the subtle outer silhouette; inner surfaces stay aligned.
-    dl->AddRectFilled(panelMin,panelMax,C(5,5,7,255),cornerRadius);
-    dl->AddRectFilledMultiColor(
-        ImVec2(p.x+edgeInset,p.y+edgeInset),
-        ImVec2(p.x+actualW-edgeInset,p.y+headerH),
+    dl->AddRectFilled(p,ImVec2(p.x+actualW,p.y+actualH),C(5,5,7,255));
+    dl->AddRectFilledMultiColor(p,ImVec2(p.x+actualW,p.y+headerH),
         C(54,0,230,255),C(112,0,245,255),C(67,0,220,255),C(42,0,190,255));
-    dl->AddRectFilled(ImVec2(p.x+edgeInset,p.y+headerH),
-        ImVec2(p.x+actualW-edgeInset,p.y+actualH-edgeInset),C(7,7,9,255));
+    dl->AddRectFilled(ImVec2(p.x,p.y+headerH),ImVec2(p.x+actualW,p.y+actualH),C(7,7,9,255));
 
     const char* brand="HAVIK";
     const float logoSize=29.0f*scale;
@@ -704,8 +479,7 @@ static void DrawMenu(uint32_t w,uint32_t h) {
                     ImVec2(p.x+actualW-5.0f*scale,p.y+23.0f*scale),C(220,205,255,230),2.0f*scale,0,1.0f*scale);
         dl->AddText(ImVec2(p.x+actualW-43.0f*scale,p.y+8.0f*scale),C(255,255,255,255),"MOVE");
     }
-    dl->AddRect(p,ImVec2(p.x+actualW,p.y+actualH),C(66,35,117,245),cornerRadius,0,1.0f*scale);
-    DrawSubmenu(dl,p,actualW,y,actualH,scale,rowsY,rowH,w);
+    dl->AddRect(p,ImVec2(p.x+actualW,p.y+actualH),C(66,35,117,245),1.0f*scale,0,1.0f*scale);
 
     ImGui::End();
     ImGui::PopStyleColor();
@@ -823,9 +597,8 @@ void Init() {
     LoadConfig(true);
     g_toastDuration=g_selectors[PAGE_SETTINGS][5]==0?2.0f:g_selectors[PAGE_SETTINGS][5]==1?3.2f:5.0f;
     OvLog("[HAVIK] UI context ready");
-    ResolveNativeIme();
 }
-bool IsOpen(){return g_open || g_openAnim>0.01f || g_imeActive;}
+bool IsOpen(){return g_open;}
 void SetFps(float fps){g_fps=fps;}
 void Notify(const char* msg) {
     if(!msg) return;
@@ -844,23 +617,10 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t,bool touchActive,uint16_t touchX
     const uint32_t nav=NavigationRepeat(buttons,pressed);
     g_prevButtons=buttons;
 
-    if (g_imeActive) {
-        PollAmountKeyboard();
-        return 0xFFFFFFFFu;
-    }
-
     if(!g_open) {
-        if(g_openAnim>0.01f) return 0xFFFFFFFFu;
-        if(g_releaseGate) {
-            g_releaseGate &= buttons;
-            if(g_releaseGate) return 0xFFFFFFFFu;
-        }
         const uint32_t combo=OV_BTN_DOWN|OV_BTN_CROSS;
         if((buttons&combo)==combo && (prev&combo)!=combo) {
             g_open=true;
-            g_submenu=-1;
-            g_submenuDraw=-1;
-            g_subAnim=0.0f;
             g_sel=3;
             g_circleTracking=false;
             g_circleLongFired=false;
@@ -880,9 +640,6 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t,bool touchActive,uint16_t touchX
         }
         if(!g_circleLongFired && sceKernelGetProcessTime()-g_circleDownAt>=550000) {
             g_open=false;
-            g_releaseGate |= buttons;
-            g_circleTracking=false;
-            g_circleDownAt=0;
             g_circleLongFired=true;
             g_dragTouching=false;
             OvNotify("HAVIK closed");
@@ -892,17 +649,9 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t,bool touchActive,uint16_t touchX
     }
     if(g_circleTracking) {
         if(!g_circleLongFired) {
-            if(g_submenu>=0) {
-                if(g_submenu<12) g_subLastSel[g_submenu]=g_subSel;
-                g_submenu=-1;
-                OvNotify("Back");
-                OvLog("[HAVIK] submenu closed (Circle tap)");
-            } else {
-                g_open=false;
-                g_releaseGate |= buttons;
-                OvNotify("HAVIK closed");
-                OvLog("[HAVIK] menu closed (Circle tap)");
-            }
+            g_open=false;
+            OvNotify("HAVIK closed");
+            OvLog("[HAVIK] menu closed (Circle tap)");
         }
         g_circleTracking=false;
         g_circleDownAt=0;
@@ -910,8 +659,6 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t,bool touchActive,uint16_t touchX
         return 0xFFFFFFFFu;
     }
     if(!g_open) return 0xFFFFFFFFu;
-    if((g_submenu>=0 && g_subAnim<0.96f) || (g_submenu<0 && g_subAnim>0.04f))
-        return 0xFFFFFFFFu;
 
     const uint64_t touchNow=sceKernelGetProcessTime();
     if(pressed&OV_BTN_TOUCHPAD) {
@@ -961,42 +708,10 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t,bool touchActive,uint16_t touchX
         g_dragTouching=false;
     }
 
-    if(g_submenu>=0) {
-        if(g_submenu==6 && g_subSel==4 && (pressed&OV_BTN_SQUARE)) {
-            OpenAmountKeyboard();
-            return 0xFFFFFFFFu;
-        }
-        if(nav&OV_BTN_DOWN) g_subSel=(g_subSel+1)%kSubItemCount;
-        else if(nav&OV_BTN_UP) g_subSel=(g_subSel+kSubItemCount-1)%kSubItemCount;
-        if(g_submenu>=0 && g_submenu<12 && g_values[PAGE_SETTINGS][4]) g_subLastSel[g_submenu]=g_subSel;
-        if(nav&OV_BTN_LEFT) {
-            if(g_subSel==3||g_subSel==5) { float& v=g_subSliders[g_submenu][g_subSel]; v=fmaxf(0.0f,v-0.05f); }
-        } else if(nav&OV_BTN_RIGHT) {
-            if(g_subSel==3||g_subSel==5) { float& v=g_subSliders[g_submenu][g_subSel]; v=fminf(1.0f,v+0.05f); }
-        }
-        if(pressed&OV_BTN_CROSS) {
-            if(g_submenu==6 && g_subSel==4) {
-                OpenAmountKeyboard();
-                return 0xFFFFFFFFu;
-            }
-            if(g_submenu==11 && g_subSel==0) {
-                g_values[PAGE_SETTINGS][4]=!g_values[PAGE_SETTINGS][4];
-                if(!g_values[PAGE_SETTINGS][4]) memset(g_subLastSel,0,sizeof(g_subLastSel));
-                OvNotify("Remember submenu selection: %s",g_values[PAGE_SETTINGS][4]?"ON":"OFF");
-                SaveConfig();
-            } else if(g_subSel!=3&&g_subSel!=5) g_subValues[g_submenu][g_subSel]=!g_subValues[g_submenu][g_subSel];
-        }
-    } else {
-        if(nav&OV_BTN_DOWN) g_sel=(g_sel+1)%12;
-        else if(nav&OV_BTN_UP) g_sel=(g_sel+11)%12;
-        if(pressed&OV_BTN_CROSS) {
-            g_submenu=g_sel;
-            g_submenuDraw=g_sel;
-            g_subSel=(g_values[PAGE_SETTINGS][4] && g_sel<12)?g_subLastSel[g_sel]:0;
-            g_subAnim=0.0f;
-            OvNotify("%s opened",kVisualCategories[g_submenu]);
-        }
-    }
+    if(nav&OV_BTN_DOWN) g_sel=(g_sel+1)%12;
+    else if(nav&OV_BTN_UP) g_sel=(g_sel+11)%12;
+
+    // This is a visual-only menu: all category rows are intentionally inert.
     return 0xFFFFFFFFu;
 }
 ImDrawData* Frame(uint32_t w,uint32_t h) {
@@ -1014,19 +729,10 @@ ImDrawData* Frame(uint32_t w,uint32_t h) {
     const float toggleStep=1.0f-expf(-io.DeltaTime*15.0f);
     const float subTarget=g_submenu>=0?1.0f:0.0f;
     g_subAnim+=(subTarget-g_subAnim)*(1.0f-expf(-io.DeltaTime*16.0f));
-    if(g_submenu<0 && g_subAnim<0.006f) g_submenuDraw=-1;
     g_toastDuration=g_selectors[PAGE_SETTINGS][5]==0?2.0f:g_selectors[PAGE_SETTINGS][5]==1?3.2f:5.0f;
     g_pageAnim+=(1.0f-g_pageAnim)*(g_values[PAGE_SETTINGS][10]?1.0f:(1.0f-expf(-io.DeltaTime*13.0f)));
     for(int p=0;p<PAGE_COUNT;p++) for(int i=0;i<12;i++) { const float goal=g_values[p][i]?1.0f:0.0f; g_toggleAnim[p][i]+=(goal-g_toggleAnim[p][i])*toggleStep; if(fabsf(goal-g_toggleAnim[p][i])<0.002f) g_toggleAnim[p][i]=goal; }
-    for(int p=0;p<12;p++) for(int i=0;i<kSubItemCount;i++) {
-        const float toggleGoal=g_subValues[p][i]?1.0f:0.0f;
-        g_subToggleAnim[p][i]+=(toggleGoal-g_subToggleAnim[p][i])*toggleStep;
-        if(fabsf(toggleGoal-g_subToggleAnim[p][i])<0.002f) g_subToggleAnim[p][i]=toggleGoal;
-        g_subSliderAnim[p][i]+=(g_subSliders[p][i]-g_subSliderAnim[p][i])*toggleStep;
-        if(fabsf(g_subSliders[p][i]-g_subSliderAnim[p][i])<0.002f) g_subSliderAnim[p][i]=g_subSliders[p][i];
-    }
     g_openAnim+=(target-g_openAnim)*(g_values[PAGE_SETTINGS][10]?1.0f:((speed>1.0f)?1.0f:speed));
-    if(!g_open && g_openAnim<0.01f) g_openAnim=0.0f;
     ImGui::NewFrame();
     if(g_openAnim>0.01f) DrawMenu(w,h);
     DrawToast(w);
