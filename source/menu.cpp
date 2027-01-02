@@ -291,42 +291,14 @@ static void UnlockToast() { __sync_lock_release(&g_toastLock); }
 
 static ImU32 C(int r,int g,int b,int a) { return IM_COL32(r,g,b,a); }
 static void DrawControllerGlyph(ImDrawList* dl,int type,ImVec2 p,float size,float alpha=1.0f) {
-    const int a=(int)(255.0f*alpha);
-    const ImU32 white=C(255,255,255,a);
-    const float half=size*0.5f;
-    const float stroke=fmaxf(1.0f,size*0.075f);
-    if(type==0) { // Square
-        const float r=size*0.29f;
-        dl->AddRect(ImVec2(p.x-r,p.y-r),ImVec2(p.x+r,p.y+r),white,1.0f,0,stroke);
-    } else if(type==1) { // R3
-        dl->AddCircle(p,half*0.82f,white,28,stroke);
-        const char* label="R3"; const ImVec2 ts=ImGui::CalcTextSize(label);
-        dl->AddText(ImVec2(p.x-ts.x*0.5f,p.y-ts.y*0.5f),white,label);
-    } else if(type==2) { // R1
-        const ImVec2 lo(p.x-size*0.43f,p.y-size*0.29f), hi(p.x+size*0.43f,p.y+size*0.29f);
-        dl->AddRect(lo,hi,white,size*0.12f,0,stroke);
-        const char* label="R1"; const ImVec2 ts=ImGui::CalcTextSize(label);
-        dl->AddText(ImVec2(p.x-ts.x*0.5f,p.y-ts.y*0.5f),white,label);
-    } else if(type==3) { // Touchpad
-        const ImVec2 lo(p.x-size*0.48f,p.y-size*0.31f), hi(p.x+size*0.48f,p.y+size*0.31f);
-        dl->AddRect(lo,hi,white,size*0.12f,0,stroke);
-        dl->AddLine(ImVec2(p.x-size*0.12f,lo.y+stroke),ImVec2(p.x-size*0.12f,hi.y-stroke),white,stroke);
-    } else if(type>=4 && type<=7) { // D-pad: up, down, left, right
-        ImVec2 pts[3];
-        if(type==4) { pts[0]=ImVec2(p.x,p.y-half*0.78f); pts[1]=ImVec2(p.x-half*0.62f,p.y+half*0.35f); pts[2]=ImVec2(p.x+half*0.62f,p.y+half*0.35f); }
-        else if(type==5) { pts[0]=ImVec2(p.x,p.y+half*0.78f); pts[1]=ImVec2(p.x-half*0.62f,p.y-half*0.35f); pts[2]=ImVec2(p.x+half*0.62f,p.y-half*0.35f); }
-        else if(type==6) { pts[0]=ImVec2(p.x-half*0.78f,p.y); pts[1]=ImVec2(p.x+half*0.35f,p.y-half*0.62f); pts[2]=ImVec2(p.x+half*0.35f,p.y+half*0.62f); }
-        else { pts[0]=ImVec2(p.x+half*0.78f,p.y); pts[1]=ImVec2(p.x-half*0.35f,p.y-half*0.62f); pts[2]=ImVec2(p.x-half*0.35f,p.y+half*0.62f); }
-        dl->AddConvexPolyFilled(pts,3,white);
-    } else if(type==8) { // Cross
-        dl->AddLine(ImVec2(p.x-size*0.28f,p.y-size*0.28f),ImVec2(p.x+size*0.28f,p.y+size*0.28f),white,stroke*1.35f);
-        dl->AddLine(ImVec2(p.x+size*0.28f,p.y-size*0.28f),ImVec2(p.x-size*0.28f,p.y+size*0.28f),white,stroke*1.35f);
-    } else if(type==9) { // Circle
-        dl->AddCircle(p,half*0.30f,white,24,stroke*1.2f);
-    } else if(type==10) { // Triangle
-        const ImVec2 pts[3]={{p.x,p.y-half*0.72f},{p.x-half*0.66f,p.y+half*0.55f},{p.x+half*0.66f,p.y+half*0.55f}};
-        dl->AddPolyline(pts,3,white,true,stroke);
-    }
+    // Use stable font glyphs instead of tiny hand-drawn geometry that rasterizes poorly.
+    static const char* labels[]={"[ ]","R3","R1","PAD","^","v","<",">","X","O","A"};
+    if(type<0 || type>10) return;
+    const char* label=labels[type];
+    const float fontSize=fmaxf(10.0f,size*0.55f);
+    const ImVec2 ts=ImGui::GetFont()->CalcTextSizeA(fontSize,FLT_MAX,0.0f,label);
+    const ImU32 color=C(245,246,249,(int)(255.0f*alpha));
+    dl->AddText(ImGui::GetFont(),fontSize,ImVec2(p.x-ts.x*0.5f,p.y-ts.y*0.5f),color,label);
 }
 static void DrawRailIcon(ImDrawList* dl,int icon,ImVec2 center,float size,ImU32 color) {
     if(icon<0 || icon>=13) return;
@@ -441,8 +413,8 @@ static void DrawSubmenu(ImDrawList* dl, const ImVec2& menuPos, float menuW,
     const float buttonH=mainRowH-2.0f*scale;
     const float listTop=y+headerH+8.0f*scale;
     const float listBottom=y+menuH-footerH-8.0f*scale;
-    const float groupH=mainRowH*(float)kSubItemCount;
-    const float firstY=listTop+fmaxf(0.0f,(listBottom-listTop-groupH)*0.5f);
+    // Keep submenu rows anchored at the top; unused vertical room stays below them.
+    const float firstY=listTop;
 
     dl->AddRectFilled(ImVec2(x,y),ImVec2(x+menuW,y+menuH),C(7,8,10,(int)(246*a)),8.0f*scale);
     dl->AddRect(ImVec2(x,y),ImVec2(x+menuW,y+menuH),C(76,78,84,(int)(175*a)),8.0f*scale,0,1.0f*scale);
@@ -457,15 +429,17 @@ static void DrawSubmenu(ImDrawList* dl, const ImVec2& menuPos, float menuW,
     dl->AddLine(ImVec2(x+10.0f*scale,y+headerH),ImVec2(x+menuW-10.0f*scale,y+headerH),
         C(72,74,80,(int)(145*a)),1.0f*scale);
 
-    // Match main-menu button height and pitch; keep the animated highlight inside the six rows.
+    // Match the main menu's smoothly interpolated selection highlight.
     dl->PushClipRect(ImVec2(x+6.0f*scale,listTop),ImVec2(x+menuW-6.0f*scale,listBottom),true);
+    const float highlightY=firstY+g_subSelectionVisual*mainRowH+scale;
+    dl->AddRectFilled(ImVec2(x+8.0f*scale,highlightY),
+        ImVec2(x+menuW-8.0f*scale,highlightY+buttonH),C(245,245,247,alpha),4.0f*scale);
     for(int i=0;i<kSubItemCount;i++) {
         const float ry=firstY+i*mainRowH;
         const float by=ry+scale;
         const bool selected=(i==g_subSel);
         const ImVec2 rowA(x+8.0f*scale,by), rowB(x+menuW-8.0f*scale,by+buttonH);
-        if(selected) dl->AddRectFilled(rowA,rowB,C(245,245,247,alpha),4.0f*scale);
-        else if((i&1)==0) dl->AddRectFilled(rowA,rowB,C(31,32,36,(int)(105*a)),4.0f*scale);
+        if(!selected && (i&1)==0) dl->AddRectFilled(rowA,rowB,C(31,32,36,(int)(105*a)),4.0f*scale);
 
         const ImU32 text=selected?C(17,18,20,alpha):C(203,205,210,(int)(225*a));
         DrawRailIcon(dl,(page+i)%13,ImVec2(x+25.0f*scale,ry+mainRowH*0.5f),15.0f*scale,
