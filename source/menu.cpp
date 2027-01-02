@@ -452,175 +452,151 @@ static const char* kVisualDescriptions[12] = {
     "Lua section overview.",
     "SOLACE interface settings."
 };
-static void DrawSubmenu(ImDrawList* dl, const ImVec2& menuPos, float menuW,
-                        float menuH, float scale) {
-    if(g_submenuDraw<0 || g_submenuDraw>=12 || g_subAnim<=0.005f) return;
+static void DrawReferenceParticles(ImDrawList* dl,float x,float y,float w,float h,int alpha) {
+    const float t=(float)sceKernelGetProcessTime()/1000000.0f;
+    for(int i=0;i<30;i++) {
+        const float seed=(float)i;
+        float fx=fmodf(seed*0.6180339f+0.13f+t*(0.004f+(i%4)*0.0007f),1.0f);
+        float fy=fmodf(seed*0.4142135f+0.27f+t*(0.002f+(i%3)*0.0005f),1.0f);
+        const float px=x+fx*w, py=y+fy*h;
+        const int a=(int)((i%5==0?105.0f:58.0f)*(alpha/255.0f));
+        const float r=(i%7==0)?1.7f:1.1f;
+        dl->AddCircleFilled(ImVec2(px,py),r,C(235,237,241,a),8);
+    }
+}
+static void DrawReferenceFooter(ImDrawList* dl,float x,float y,float w,float h,int page,int count,int alpha) {
+    dl->AddLine(ImVec2(x+12,y),ImVec2(x+w-12,y),C(52,54,58,(int)(150*alpha/255.0f)),1.0f);
+    dl->AddText(ImVec2(x+16,y+9),C(139,142,148,alpha),"SOLACE");
+    char counter[24]; snprintf(counter,sizeof(counter),"%d / %d",page+1,count);
+    const ImVec2 ts=ImGui::CalcTextSize(counter);
+    dl->AddText(ImVec2(x+w-ts.x-16,y+9),C(139,142,148,alpha),counter);
+}
+static void DrawSubmenu(ImDrawList* dl,const ImVec2& menuPos,float menuW,float menuH,float scale) {
+    if(g_submenuDraw<0||g_submenuDraw>=12||g_subAnim<=0.005f) return;
     const int page=g_submenuDraw;
     const float a=g_subAnim;
     const int alpha=(int)(255.0f*a);
-    const float x=menuPos.x, y=menuPos.y;
-    const float headerH=58.0f*scale, footerH=42.0f*scale;
-    const float mainRowH=(menuH-(58.0f+34.0f+14.0f+42.0f)*scale)/12.0f;
-    const float buttonH=mainRowH-2.0f*scale;
-    const float listTop=y+headerH+8.0f*scale;
-    const float listBottom=y+menuH-footerH-8.0f*scale;
-    // Keep submenu rows anchored at the top; unused vertical room stays below them.
-    const float firstY=listTop;
+    const float x=menuPos.x,y=menuPos.y;
+    const float panelH=310.0f*scale;
+    const float headerH=48.0f*scale,footerH=32.0f*scale;
+    const float rowH=37.0f*scale;
+    const float listTop=y+headerH+4.0f*scale;
+    const float listBottom=listTop+kSubItemCount*rowH;
+    const float helpY=y+panelH+9.0f*scale,helpH=76.0f*scale;
 
-    dl->AddRectFilled(ImVec2(x,y),ImVec2(x+menuW,y+menuH),C(7,8,10,(int)(246*a)),8.0f*scale);
-    dl->AddRect(ImVec2(x,y),ImVec2(x+menuW,y+menuH),C(76,78,84,(int)(175*a)),8.0f*scale,0,1.0f*scale);
-    dl->AddRectFilled(ImVec2(x+1.0f*scale,y+1.0f*scale),
-        ImVec2(x+menuW-1.0f*scale,y+headerH),C(13,14,17,(int)(252*a)),8.0f*scale);
-    dl->AddRectFilled(ImVec2(x+1.0f*scale,y+headerH-8.0f*scale),
-        ImVec2(x+menuW-1.0f*scale,y+headerH),C(13,14,17,(int)(252*a)));
+    dl->AddRectFilled(ImVec2(x,y),ImVec2(x+menuW,y+panelH),C(8,8,9,(int)(250*a)),9.0f*scale);
+    dl->AddRect(ImVec2(x,y),ImVec2(x+menuW,y+panelH),C(45,47,51,(int)(175*a)),9.0f*scale,0,1.0f*scale);
+    dl->AddRectFilled(ImVec2(x+1,y+1),ImVec2(x+menuW-1,y+headerH),C(12,13,15,(int)(250*a)),8.0f*scale);
+    DrawReferenceParticles(dl,x+3,y+3,menuW-6,panelH-6,alpha);
 
-    DrawSolaceLogo(dl,ImVec2(x+10.0f*scale,y+10.0f*scale),
-        ImVec2(x+38.0f*scale,y+45.0f*scale),alpha);
-    dl->AddText(ImGui::GetFont(),19.0f*scale,ImVec2(x+46.0f*scale,y+18.0f*scale),
-        C(245,245,247,alpha),kVisualCategories[page]);
-    dl->AddLine(ImVec2(x+10.0f*scale,y+headerH),ImVec2(x+menuW-10.0f*scale,y+headerH),
-        C(72,74,80,(int)(145*a)),1.0f*scale);
+    DrawSolaceLogo(dl,ImVec2(x+13.0f*scale,y+10.0f*scale),
+        ImVec2(x+37.0f*scale,y+38.0f*scale),alpha);
+    dl->AddText(ImGui::GetFont(),19.0f*scale,ImVec2(x+47.0f*scale,y+14.0f*scale),
+        C(239,240,242,alpha),kVisualCategories[page]);
 
-    // Match the main menu's smoothly interpolated selection highlight.
-    dl->PushClipRect(ImVec2(x+6.0f*scale,listTop),ImVec2(x+menuW-6.0f*scale,listBottom),true);
-    const float highlightY=firstY+g_subSelectionVisual*mainRowH+scale;
-    dl->AddRectFilled(ImVec2(x+8.0f*scale,highlightY),
-        ImVec2(x+menuW-8.0f*scale,highlightY+buttonH),C(245,245,247,alpha),4.0f*scale);
+    dl->PushClipRect(ImVec2(x+5,listTop),ImVec2(x+menuW-5,listBottom),true);
+    const float selectedY=listTop+g_subSelectionVisual*rowH;
+    dl->AddRectFilled(ImVec2(x+9.0f*scale,selectedY+1.0f*scale),
+        ImVec2(x+menuW-9.0f*scale,selectedY+rowH-2.0f*scale),C(246,247,248,alpha),5.0f*scale);
     for(int i=0;i<kSubItemCount;i++) {
-        const float ry=firstY+i*mainRowH;
-        const float by=ry+scale;
+        const float ry=listTop+i*rowH;
         const bool selected=(i==g_subSel);
-        const ImVec2 rowA(x+8.0f*scale,by), rowB(x+menuW-8.0f*scale,by+buttonH);
-        if(!selected && (i&1)==0) dl->AddRectFilled(rowA,rowB,C(31,32,36,(int)(105*a)),4.0f*scale);
-
-        const ImU32 text=selected?C(17,18,20,alpha):C(203,205,210,(int)(225*a));
-        DrawRailIcon(dl,(page+i)%13,ImVec2(x+25.0f*scale,ry+mainRowH*0.5f),15.0f*scale,
-            selected?C(28,29,32,alpha):C(157,160,167,(int)(210*a)));
-        dl->AddText(ImVec2(x+43.0f*scale,ry+(mainRowH-14.0f*scale)*0.5f),text,kSubLabels[i]);
-        if(i==3 || i==5) {
-            char value[12]; snprintf(value,sizeof(value),"%d%%",(int)(g_subSliderAnim[page][i]*100.0f));
+        const ImU32 text=selected?C(22,23,25,alpha):C(194,196,201,(int)(225*a));
+        dl->AddText(ImVec2(x+17.0f*scale,ry+9.0f*scale),text,kSubLabels[i]);
+        const float right=x+menuW-18.0f*scale;
+        if(i==3||i==5) {
+            char value[12]; snprintf(value,sizeof(value),"%d",(int)(g_subSliderAnim[page][i]*100.0f));
             const ImVec2 ts=ImGui::CalcTextSize(value);
-            dl->AddText(ImVec2(x+menuW-ts.x-18.0f*scale,ry+(mainRowH-13.0f*scale)*0.5f),
-                selected?C(35,36,39,alpha):C(181,184,191,(int)(220*a)),value);
-            const float barW=54.0f*scale, bx=x+menuW-barW-18.0f*scale, sliderY=by+buttonH-5.0f*scale;
-            dl->AddRectFilled(ImVec2(bx,sliderY),ImVec2(bx+barW,sliderY+2.0f*scale),C(100,102,108,(int)(190*a)),1.0f*scale);
-            dl->AddRectFilled(ImVec2(bx,sliderY),ImVec2(bx+barW*g_subSliderAnim[page][i],sliderY+2.0f*scale),
-                C(35,36,39,alpha),1.0f*scale);
+            dl->AddRectFilled(ImVec2(right-ts.x-13.0f*scale,ry+7.0f*scale),
+                ImVec2(right+5.0f*scale,ry+28.0f*scale),selected?C(35,36,39,alpha):C(34,35,38,(int)(220*a)),4.0f*scale);
+            dl->AddText(ImVec2(right-ts.x-4.0f*scale,ry+10.0f*scale),
+                selected?C(245,246,248,alpha):C(190,192,197,(int)(225*a)),value);
         } else {
-            const float box=13.0f*scale, bx=x+menuW-29.0f*scale, boxY=ry+(mainRowH-box)*0.5f;
-            dl->AddRect(ImVec2(bx,boxY),ImVec2(bx+box,boxY+box),
-                selected?C(50,51,54,alpha):C(130,133,140,(int)(210*a)),2.0f*scale,0,1.0f*scale);
-            if(g_subToggleAnim[page][i]>0.5f)
-                dl->AddRectFilled(ImVec2(bx+3.0f*scale,boxY+3.0f*scale),
-                    ImVec2(bx+box-3.0f*scale,boxY+box-3.0f*scale),selected?C(30,31,34,alpha):C(205,207,212,(int)(230*a)),1.0f*scale);
+            const float sw=31.0f*scale,sh=16.0f*scale;
+            const float sx=right-sw,sy=ry+7.0f*scale;
+            dl->AddRectFilled(ImVec2(sx,sy),ImVec2(sx+sw,sy+sh),
+                C(58,60,64,(int)(220*a)),8.0f*scale);
+            const float on=g_subToggleAnim[page][i];
+            dl->AddCircleFilled(ImVec2(sx+8.0f*scale+(sw-16.0f*scale)*on,sy+sh*0.5f),
+                6.0f*scale,C(224,226,230,(int)(245*a)),12);
         }
     }
     dl->PopClipRect();
-    dl->AddRectFilled(ImVec2(x,y+menuH-footerH),ImVec2(x+menuW,y+menuH),C(9,10,12,(int)(245*a)));
-    dl->AddLine(ImVec2(x+9.0f*scale,y+menuH-footerH),ImVec2(x+menuW-9.0f*scale,y+menuH-footerH),
-        C(72,74,80,(int)(150*a)),1.0f*scale);
-    const float hintTop=y+menuH-footerH;
-    DrawControllerGlyph(dl,4,ImVec2(x+24.0f*scale,hintTop+7.0f*scale),8.0f*scale,a);
-    DrawControllerGlyph(dl,5,ImVec2(x+24.0f*scale,hintTop+18.0f*scale),8.0f*scale,a);
-    DrawControllerGlyph(dl,6,ImVec2(x+18.0f*scale,hintTop+12.5f*scale),8.0f*scale,a);
-    DrawControllerGlyph(dl,7,ImVec2(x+30.0f*scale,hintTop+12.5f*scale),8.0f*scale,a);
-    dl->AddText(ImVec2(x+37.0f*scale,hintTop+6.0f*scale),C(235,236,239,alpha),"NAVIGATE");
-    DrawControllerGlyph(dl,3,ImVec2(x+143.0f*scale,hintTop+12.0f*scale),19.0f*scale,a);
-    dl->AddText(ImVec2(x+158.0f*scale,hintTop+6.0f*scale),C(235,236,239,alpha),"MOVE MENU");
-    DrawControllerGlyph(dl,8,ImVec2(x+271.0f*scale,hintTop+12.0f*scale),12.0f*scale,a);
-    dl->AddText(ImVec2(x+281.0f*scale,hintTop+6.0f*scale),C(235,236,239,alpha),"SELECT");
-    DrawControllerGlyph(dl,9,ImVec2(x+354.0f*scale,hintTop+12.0f*scale),12.0f*scale,a);
-    dl->AddText(ImVec2(x+364.0f*scale,hintTop+6.0f*scale),C(235,236,239,alpha),"BACK");
+    DrawReferenceFooter(dl,x,y+panelH-footerH,menuW,footerH,page,kSubItemCount,alpha);
+
+    dl->AddRectFilled(ImVec2(x,helpY),ImVec2(x+menuW,helpY+helpH),
+        C(8,8,9,(int)(248*a)),8.0f*scale);
+    dl->AddRect(ImVec2(x,helpY),ImVec2(x+menuW,helpY+helpH),
+        C(45,47,51,(int)(165*a)),8.0f*scale,0,1.0f*scale);
+    DrawReferenceParticles(dl,x+3,helpY+3,menuW-6,helpH-6,alpha);
+    const char* line1=(g_subSel==3||g_subSel==5)?"LEFT / RIGHT  -  ADJUST VALUE":"X  -  TOGGLE OPTION";
+    dl->AddText(ImVec2(x+16.0f*scale,helpY+13.0f*scale),C(203,205,210,alpha),line1);
+    dl->AddText(ImVec2(x+16.0f*scale,helpY+39.0f*scale),C(203,205,210,alpha),
+        "CIRCLE  -  BACK     HOLD CIRCLE  -  CLOSE");
 }
 static void DrawMenu(uint32_t w,uint32_t h) {
-    const float baseW=440.0f, baseH=520.0f;
-    const float fitW=(float)w*0.90f/baseW, fitH=(float)h*0.90f/baseH;
+    const float baseW=440.0f,baseH=520.0f;
+    const float fitW=(float)w*0.90f/baseW,fitH=(float)h*0.90f/baseH;
     float scale=fminf(1.0f,fminf(fitW,fitH));
     if(scale<0.55f) scale=0.55f;
     ImGui::GetIO().FontGlobalScale=scale;
-
-    const float mw=baseW*scale, mh=baseH*scale;
+    const float mw=baseW*scale,mh=baseH*scale;
     const float eased=g_openAnim*g_openAnim*(3.0f-2.0f*g_openAnim);
-    const float actualW=mw, actualH=mh;
-    const float centeredX=((float)w-actualW)*0.5f, centeredY=((float)h-actualH)*0.5f;
-    if(!g_menuPositioned) { g_menuX=centeredX; g_menuY=centeredY; }
-    const float maxX=fmaxf(4.0f,(float)w-actualW-4.0f), maxY=fmaxf(4.0f,(float)h-actualH-4.0f);
-    if(g_menuX<4.0f) g_menuX=4.0f; if(g_menuX>maxX) g_menuX=maxX;
-    if(g_menuY<4.0f) g_menuY=4.0f; if(g_menuY>maxY) g_menuY=maxY;
-    const float x=g_menuPositioned?g_menuX:centeredX, y=g_menuPositioned?g_menuY:centeredY;
+    if(!g_menuPositioned) { g_menuX=((float)w-mw)*0.5f; g_menuY=((float)h-mh)*0.5f; }
+    const float maxX=fmaxf(4.0f,(float)w-mw-4.0f),maxY=fmaxf(4.0f,(float)h-mh-4.0f);
+    if(g_menuX<4.0f)g_menuX=4.0f;if(g_menuX>maxX)g_menuX=maxX;
+    if(g_menuY<4.0f)g_menuY=4.0f;if(g_menuY>maxY)g_menuY=maxY;
+    const float x=g_menuPositioned?g_menuX:((float)w-mw)*0.5f;
+    const float y=g_menuPositioned?g_menuY:((float)h-mh)*0.5f;
 
     ImGui::SetNextWindowPos(ImVec2(x,y),ImGuiCond_Always);
-    ImGui::SetNextWindowSize(ImVec2(actualW,actualH),ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(mw,mh),ImGuiCond_Always);
     ImGui::PushStyleVar(ImGuiStyleVar_Alpha,eased);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,ImVec2(0,0));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding,8.0f*scale);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding,9.0f*scale);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize,1.0f*scale);
-    ImGui::PushStyleColor(ImGuiCol_WindowBg,ImVec4(0.025f,0.027f,0.032f,0.96f));
-    ImGui::Begin("##HAVIK_MENU",nullptr,ImGuiWindowFlags_NoTitleBar|ImGuiWindowFlags_NoResize|
+    ImGui::PushStyleColor(ImGuiCol_WindowBg,ImVec4(0.03f,0.03f,0.035f,0.98f));
+    ImGui::Begin("##SOLACE_MENU",nullptr,ImGuiWindowFlags_NoTitleBar|ImGuiWindowFlags_NoResize|
         ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoScrollbar|ImGuiWindowFlags_NoSavedSettings|
         ImGuiWindowFlags_NoCollapse|ImGuiWindowFlags_NoScrollWithMouse);
 
     ImDrawList* dl=ImGui::GetWindowDrawList();
     const ImVec2 p=ImGui::GetWindowPos();
-    const float headerH=58.0f*scale, searchH=34.0f*scale, footerH=42.0f*scale;
-    const float listTop=p.y+headerH+searchH+7.0f*scale;
-    const float listBottom=p.y+actualH-footerH-7.0f*scale;
+    const float headerH=49.0f*scale,footerH=32.0f*scale;
+    const float listTop=p.y+headerH+3.0f*scale;
+    const float listBottom=p.y+mh-footerH-3.0f*scale;
     const float rowH=(listBottom-listTop)/12.0f;
     const int rootAlpha=(int)(255.0f*(1.0f-g_subAnim));
 
-    dl->AddRectFilled(p,ImVec2(p.x+actualW,p.y+actualH),C(7,8,10,247),8.0f*scale);
-    dl->AddRect(ImVec2(p.x,p.y),ImVec2(p.x+actualW,p.y+actualH),C(74,76,82,180),8.0f*scale,0,1.0f*scale);
-    dl->AddRectFilled(ImVec2(p.x+1.0f*scale,p.y+1.0f*scale),
-        ImVec2(p.x+actualW-1.0f*scale,p.y+headerH),C(13,14,17,252),8.0f*scale);
-    dl->AddRectFilled(ImVec2(p.x+1.0f*scale,p.y+headerH-8.0f*scale),
-        ImVec2(p.x+actualW-1.0f*scale,p.y+headerH),C(13,14,17,252));
-    DrawSolaceLogo(dl,ImVec2(p.x+12.0f*scale,p.y+9.0f*scale),
-        ImVec2(p.x+42.0f*scale,p.y+46.0f*scale),rootAlpha);
-    dl->AddText(ImGui::GetFont(),21.0f*scale,ImVec2(p.x+50.0f*scale,p.y+17.0f*scale),
-        C(245,245,248,rootAlpha),"SOLACE");
+    dl->AddRectFilled(p,ImVec2(p.x+mw,p.y+mh),C(8,8,9,(int)(250.0f*(1.0f-g_subAnim))),9.0f*scale);
+    dl->AddRect(p,ImVec2(p.x+mw,p.y+mh),C(45,47,51,(int)(175.0f*(1.0f-g_subAnim))),9.0f*scale,0,1.0f*scale);
+    dl->AddRectFilled(ImVec2(p.x+1,p.y+1),ImVec2(p.x+mw-1,p.y+headerH),
+        C(12,13,15,(int)(250.0f*(1.0f-g_subAnim))),8.0f*scale);
+    DrawReferenceParticles(dl,p.x+3,p.y+3,mw-6,mh-6,rootAlpha);
 
-    // Search field is visible but deliberately not part of D-pad selection.
-    const float searchY=p.y+headerH+3.0f*scale;
-    dl->AddRectFilled(ImVec2(p.x+9.0f*scale,searchY),ImVec2(p.x+actualW-9.0f*scale,searchY+searchH-3.0f*scale),
-        C(22,23,27,(int)(235*(1.0f-g_subAnim))),4.0f*scale);
-    DrawControllerGlyph(dl,0,ImVec2(p.x+22.0f*scale,searchY+(searchH-3.0f*scale)*0.5f),22.0f*scale,1.0f-g_subAnim);
-    dl->AddText(ImVec2(p.x+39.0f*scale,searchY+7.0f*scale),C(139,142,149,rootAlpha),"Search...");
+    DrawSolaceLogo(dl,ImVec2(p.x+13.0f*scale,p.y+10.0f*scale),
+        ImVec2(p.x+37.0f*scale,p.y+38.0f*scale),rootAlpha);
+    dl->AddText(ImGui::GetFont(),20.0f*scale,ImVec2(p.x+47.0f*scale,p.y+13.0f*scale),
+        C(239,240,242,rootAlpha),"SOLACE");
 
+    dl->PushClipRect(ImVec2(p.x+4,listTop),ImVec2(p.x+mw-4,listBottom),true);
     const float selectedY=listTop+g_selectionVisual*rowH;
-    dl->AddRectFilled(ImVec2(p.x+8.0f*scale,selectedY+1.0f*scale),
-        ImVec2(p.x+actualW-8.0f*scale,selectedY+rowH-1.0f*scale),C(246,246,248,rootAlpha),4.0f*scale);
+    dl->AddRectFilled(ImVec2(p.x+9.0f*scale,selectedY+1.0f*scale),
+        ImVec2(p.x+mw-9.0f*scale,selectedY+rowH-2.0f*scale),C(246,247,248,rootAlpha),5.0f*scale);
     for(int i=0;i<12;i++) {
         const float ry=listTop+i*rowH;
         const bool selected=(i==g_sel);
-        const ImU32 text=selected?C(18,19,21,rootAlpha):C(190,192,198,rootAlpha);
-        DrawRailIcon(dl,i,ImVec2(p.x+25.0f*scale,ry+rowH*0.5f),15.0f*scale,
-            selected?C(28,29,32,rootAlpha):C(125,128,135,rootAlpha));
-        dl->AddText(ImVec2(p.x+43.0f*scale,ry+(rowH-14.0f*scale)*0.5f),text,kVisualCategories[i]);
-        dl->AddText(ImVec2(p.x+actualW-25.0f*scale,ry+(rowH-14.0f*scale)*0.5f),
-            selected?C(50,51,54,rootAlpha):C(91,94,101,rootAlpha),"...");
+        const ImU32 text=selected?C(22,23,25,rootAlpha):C(194,196,201,rootAlpha);
+        dl->AddText(ImVec2(p.x+17.0f*scale,ry+(rowH-16.0f*scale)*0.5f),text,kVisualCategories[i]);
+        const char* dots="...";
+        const ImVec2 ds=ImGui::CalcTextSize(dots);
+        dl->AddText(ImVec2(p.x+mw-ds.x-17.0f*scale,ry+(rowH-16.0f*scale)*0.5f),
+            selected?C(42,43,46,rootAlpha):C(102,104,109,rootAlpha),dots);
     }
-    dl->AddRectFilled(ImVec2(p.x,p.y+actualH-footerH),ImVec2(p.x+actualW,p.y+actualH),C(9,10,12,245));
-    dl->AddLine(ImVec2(p.x+9.0f*scale,p.y+actualH-footerH),ImVec2(p.x+actualW-9.0f*scale,p.y+actualH-footerH),
-        C(65,67,73,150),1.0f*scale);
-    const float hintTop=p.y+actualH-footerH;
-    DrawControllerGlyph(dl,1,ImVec2(p.x+19.0f*scale,hintTop+12.0f*scale),15.0f*scale,1.0f);
-    DrawControllerGlyph(dl,2,ImVec2(p.x+37.0f*scale,hintTop+12.0f*scale),17.0f*scale,1.0f);
-    dl->AddText(ImVec2(p.x+51.0f*scale,hintTop+6.0f*scale),C(235,236,239,rootAlpha),"OPEN");
-    DrawControllerGlyph(dl,3,ImVec2(p.x+111.0f*scale,hintTop+12.0f*scale),19.0f*scale,1.0f);
-    dl->AddText(ImVec2(p.x+126.0f*scale,hintTop+6.0f*scale),C(235,236,239,rootAlpha),"MOVE MENU");
-    DrawControllerGlyph(dl,4,ImVec2(p.x+254.0f*scale,hintTop+7.0f*scale),8.0f*scale,1.0f);
-    DrawControllerGlyph(dl,5,ImVec2(p.x+254.0f*scale,hintTop+18.0f*scale),8.0f*scale,1.0f);
-    DrawControllerGlyph(dl,6,ImVec2(p.x+248.0f*scale,hintTop+12.5f*scale),8.0f*scale,1.0f);
-    DrawControllerGlyph(dl,7,ImVec2(p.x+260.0f*scale,hintTop+12.5f*scale),8.0f*scale,1.0f);
-    dl->AddText(ImVec2(p.x+269.0f*scale,hintTop+6.0f*scale),C(235,236,239,rootAlpha),"NAVIGATE");
-    DrawControllerGlyph(dl,8,ImVec2(p.x+142.0f*scale,hintTop+31.0f*scale),11.0f*scale,1.0f);
-    dl->AddText(ImVec2(p.x+151.0f*scale,hintTop+25.0f*scale),C(235,236,239,rootAlpha),"SELECT");
-    DrawControllerGlyph(dl,9,ImVec2(p.x+222.0f*scale,hintTop+31.0f*scale),11.0f*scale,1.0f);
-    dl->AddText(ImVec2(p.x+231.0f*scale,hintTop+25.0f*scale),C(235,236,239,rootAlpha),"BACK / CLOSE");
-
-    if(g_submenuDraw>=0) DrawSubmenu(dl,p,actualW,actualH,scale);
-    if(g_dragMode) dl->AddText(ImVec2(p.x+actualW-49.0f*scale,p.y+19.0f*scale),C(215,216,221,235),"MOVE");
-
+    dl->PopClipRect();
+    DrawReferenceFooter(dl,p.x,p.y+mh-footerH,mw,footerH,g_sel,12,rootAlpha);
+    if(g_submenuDraw>=0) DrawSubmenu(dl,p,mw,mh,scale);
+    if(g_dragMode) dl->AddText(ImVec2(p.x+mw-48.0f*scale,p.y+16.0f*scale),C(210,212,216,235),"MOVE");
     ImGui::End();
     ImGui::PopStyleColor();
     ImGui::PopStyleVar(4);
