@@ -60,9 +60,15 @@ static bool DecodeLogoBase64(uint8_t* output, size_t capacity, size_t& written) 
     return written > 8;
 }
 static bool EnsureSolaceFolders() {
-    const int root = sceKernelMkdir("/data/Solace", 0777);
-    const int scripts = sceKernelMkdir("/data/Solace/scripts", 0777);
-    OvLog("[SOLACE] storage folders checked (root=%d scripts=%d)", root, scripts);
+    static const char* const dirs[] = {
+        "/data/Solace", "/data/Solace/Configs", "/data/Solace/Outfits",
+        "/data/Solace/Vehicles", "/data/Solace/Locations", "/data/Solace/Favorites",
+        "/data/Solace/Themes", "/data/Solace/Images", "/data/Solace/Scripts",
+        "/data/Solace/Logs"
+    };
+    for (size_t i = 0; i < sizeof(dirs) / sizeof(dirs[0]); ++i)
+        sceKernelMkdir(dirs[i], 0777);
+    OvLog("[SOLACE] storage folders checked");
     return true;
 }
 static bool WriteSolaceLogoFile(const char* path) {
@@ -93,7 +99,7 @@ static bool EnsureNotificationIconFile() {
     static bool ready = false;
     if (attempted) return ready;
     attempted = true;
-    ready = WriteSolaceLogoFile("/data/Solace/Solace_icon.png");
+    ready = WriteSolaceLogoFile("/data/Solace/Images/Solace_icon.png");
     // Keep the existing ShellUI URI location as a compatibility copy.
     const bool legacyReady = WriteSolaceLogoFile("/user/data/SOLACE_icon.png");
     return ready && legacyReady;
@@ -209,7 +215,7 @@ static void SaveConfig() {
     memcpy(cfg.lastSel, g_lastSel, sizeof(g_lastSel));
     cfg.page = g_page;
     cfg.profileSlot = g_configSlot;
-    char configPath[64]; snprintf(configPath,sizeof(configPath),"/data/Solace/Solace_%d.cfg",g_configSlot+1);
+    char configPath[80]; snprintf(configPath,sizeof(configPath),"/data/Solace/Configs/Solace_%d.cfg",g_configSlot+1);
     int fd = sceKernelOpen(configPath, 0x601, 0777);
     if (fd < 0) { OvNotify("Could not save HAVIK config"); return; }
     int written=0;
@@ -226,7 +232,12 @@ static void LoadConfig(bool quiet=false) {
     char configPath[64]; snprintf(configPath,sizeof(configPath),"/data/Solace/Solace_%d.cfg",g_configSlot+1);
     int fd = sceKernelOpen(configPath, 0, 0);
     if (fd < 0) {
-        // One-time compatibility fallback for configurations saved by older builds.
+        // Compatibility with the first Solace storage build.
+        char previousPath[64]; snprintf(previousPath,sizeof(previousPath),"/data/Solace/Solace_%d.cfg",g_configSlot+1);
+        fd = sceKernelOpen(previousPath, 0, 0);
+    }
+    if (fd < 0) {
+        // Compatibility with older HAVIK profile files.
         char legacyPath[40]; snprintf(legacyPath,sizeof(legacyPath),"/data/HAVIK_%d.cfg",g_configSlot+1);
         fd = sceKernelOpen(legacyPath, 0, 0);
     }
