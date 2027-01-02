@@ -454,13 +454,13 @@ static const char* kVisualDescriptions[12] = {
 };
 static void DrawReferenceParticles(ImDrawList* dl,float x,float y,float w,float h,int alpha) {
     const float t=(float)sceKernelGetProcessTime()/1000000.0f;
-    for(int i=0;i<30;i++) {
+    for(int i=0;i<18;i++) {
         const float seed=(float)i;
         float fx=fmodf(seed*0.6180339f+0.13f+t*(0.004f+(i%4)*0.0007f),1.0f);
         float fy=fmodf(seed*0.4142135f+0.27f+t*(0.002f+(i%3)*0.0005f),1.0f);
         const float px=x+fx*w, py=y+fy*h;
-        const int a=(int)((i%5==0?105.0f:58.0f)*(alpha/255.0f));
-        const float r=(i%7==0)?1.7f:1.1f;
+        const int a=(int)((i%5==0?62.0f:29.0f)*(alpha/255.0f));
+        const float r=(i%7==0)?1.25f:0.75f;
         dl->AddCircleFilled(ImVec2(px,py),r,C(235,237,241,a),8);
     }
 }
@@ -477,21 +477,21 @@ static void DrawSubmenu(ImDrawList* dl,const ImVec2& menuPos,float menuW,float m
     const float a=g_subAnim;
     const int alpha=(int)(255.0f*a);
     const float x=menuPos.x,y=menuPos.y;
-    const float panelH=310.0f*scale;
-    const float headerH=48.0f*scale,footerH=32.0f*scale;
+    const float panelH=300.0f*scale;
+    const float headerH=44.0f*scale,footerH=28.0f*scale;
     const float rowH=37.0f*scale;
     const float listTop=y+headerH+4.0f*scale;
     const float listBottom=listTop+kSubItemCount*rowH;
-    const float helpY=y+panelH+9.0f*scale,helpH=76.0f*scale;
+    const float helpY=y+panelH+8.0f*scale,helpH=62.0f*scale;
 
     dl->AddRectFilled(ImVec2(x,y),ImVec2(x+menuW,y+panelH),C(8,8,9,(int)(250*a)),9.0f*scale);
     dl->AddRect(ImVec2(x,y),ImVec2(x+menuW,y+panelH),C(45,47,51,(int)(175*a)),9.0f*scale,0,1.0f*scale);
     dl->AddRectFilled(ImVec2(x+1,y+1),ImVec2(x+menuW-1,y+headerH),C(12,13,15,(int)(250*a)),8.0f*scale);
     DrawReferenceParticles(dl,x+3,y+3,menuW-6,panelH-6,alpha);
 
-    DrawSolaceLogo(dl,ImVec2(x+13.0f*scale,y+10.0f*scale),
-        ImVec2(x+37.0f*scale,y+38.0f*scale),alpha);
-    dl->AddText(ImGui::GetFont(),19.0f*scale,ImVec2(x+47.0f*scale,y+14.0f*scale),
+    DrawSolaceLogo(dl,ImVec2(x+13.0f*scale,y+8.0f*scale),
+        ImVec2(x+35.0f*scale,y+34.0f*scale),alpha);
+    dl->AddText(ImGui::GetFont(),18.0f*scale,ImVec2(x+44.0f*scale,y+11.0f*scale),
         C(239,240,242,alpha),kVisualCategories[page]);
 
     dl->PushClipRect(ImVec2(x+5,listTop),ImVec2(x+menuW-5,listBottom),true);
@@ -530,12 +530,12 @@ static void DrawSubmenu(ImDrawList* dl,const ImVec2& menuPos,float menuW,float m
         C(45,47,51,(int)(165*a)),8.0f*scale,0,1.0f*scale);
     DrawReferenceParticles(dl,x+3,helpY+3,menuW-6,helpH-6,alpha);
     const char* line1=(g_subSel==3||g_subSel==5)?"LEFT / RIGHT  -  ADJUST VALUE":"X  -  TOGGLE OPTION";
-    dl->AddText(ImVec2(x+16.0f*scale,helpY+13.0f*scale),C(203,205,210,alpha),line1);
-    dl->AddText(ImVec2(x+16.0f*scale,helpY+39.0f*scale),C(203,205,210,alpha),
+    dl->AddText(ImVec2(x+16.0f*scale,helpY+9.0f*scale),C(203,205,210,alpha),line1);
+    dl->AddText(ImVec2(x+16.0f*scale,helpY+32.0f*scale),C(203,205,210,alpha),
         "CIRCLE  -  BACK     HOLD CIRCLE  -  CLOSE");
 }
 static void DrawMenu(uint32_t w,uint32_t h) {
-    const float baseW=440.0f,baseH=560.0f;
+    const float baseW=420.0f,baseH=560.0f;
     const float fitW=(float)w*0.90f/baseW,fitH=(float)h*0.90f/baseH;
     float scale=fminf(1.0f,fminf(fitW,fitH));
     if(scale<0.55f) scale=0.55f;
@@ -553,7 +553,7 @@ static void DrawMenu(uint32_t w,uint32_t h) {
     ImGui::SetNextWindowSize(ImVec2(mw,mh),ImGuiCond_Always);
     ImGui::PushStyleVar(ImGuiStyleVar_Alpha,eased);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,ImVec2(0,0));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding,9.0f*scale);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding,8.0f*scale);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize,1.0f*scale);
     ImGui::PushStyleColor(ImGuiCol_WindowBg,ImVec4(0.03f,0.03f,0.035f,0.98f));
     ImGui::Begin("##SOLACE_MENU",nullptr,ImGuiWindowFlags_NoTitleBar|ImGuiWindowFlags_NoResize|
@@ -562,7 +562,7 @@ static void DrawMenu(uint32_t w,uint32_t h) {
 
     ImDrawList* dl=ImGui::GetWindowDrawList();
     const ImVec2 p=ImGui::GetWindowPos();
-    const float headerH=49.0f*scale,footerH=32.0f*scale;
+    const float headerH=44.0f*scale,footerH=28.0f*scale;
     const float listTop=p.y+headerH+3.0f*scale;
     const float listBottom=p.y+mh-footerH-3.0f*scale;
     const float rowH=(listBottom-listTop)/12.0f;
@@ -574,9 +574,9 @@ static void DrawMenu(uint32_t w,uint32_t h) {
         C(12,13,15,(int)(250.0f*(1.0f-g_subAnim))),8.0f*scale);
     DrawReferenceParticles(dl,p.x+3,p.y+3,mw-6,mh-6,rootAlpha);
 
-    DrawSolaceLogo(dl,ImVec2(p.x+13.0f*scale,p.y+10.0f*scale),
-        ImVec2(p.x+37.0f*scale,p.y+38.0f*scale),rootAlpha);
-    dl->AddText(ImGui::GetFont(),20.0f*scale,ImVec2(p.x+47.0f*scale,p.y+13.0f*scale),
+    DrawSolaceLogo(dl,ImVec2(p.x+13.0f*scale,p.y+8.0f*scale),
+        ImVec2(p.x+35.0f*scale,p.y+34.0f*scale),rootAlpha);
+    dl->AddText(ImGui::GetFont(),18.0f*scale,ImVec2(p.x+44.0f*scale,p.y+11.0f*scale),
         C(239,240,242,rootAlpha),"SOLACE");
 
     dl->PushClipRect(ImVec2(p.x+4,listTop),ImVec2(p.x+mw-4,listBottom),true);
