@@ -2,7 +2,7 @@
 #pragma once
 #include <stdint.h>
 #include <stddef.h>
-#define OV_LOG "/data/HAVIK/logs/HAVIK.log"
+#define OV_LOG "/data/Solace/Logs/Solace.log"
 struct ImDrawData;
 void OvInitStorage();
 void OvLog(const char* fmt, ...);
