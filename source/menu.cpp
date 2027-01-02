@@ -489,9 +489,9 @@ static void DrawReferenceParticles(ImDrawList* dl,float x,float y,float w,float 
         const float fx=fmodf(seed*0.7548777f+0.13f+sinf(seed*1.71f)*0.11f+t*(0.00378f+(i%4)*0.000525f),1.0f);
         const float fy=fmodf(seed*0.5698403f+0.27f+cosf(seed*1.23f)*0.09f+t*(0.01323f+(i%3)*0.001617f),1.0f);
         const float px=x+fx*w, py=y+fy*h;
-        const int a=(int)((i%9==0?78.0f:(i%3==0?48.0f:30.0f))*(alpha/255.0f));
-        const float r=(i%11==0)?1.85f:((i%4==0)?1.45f:1.10f);
-        const int shade=(i%9==0)?255:((i%3==0)?246:232);
+        const int a=(int)((i%13==0?92.0f:(i%5==0?62.0f:(i%3==0?43.0f:27.0f)))*(alpha/255.0f));
+        const float r=(i%13==0)?2.15f:((i%5==0)?1.75f:((i%3==0)?1.35f:0.95f));
+        const int shade=(i%13==0)?255:((i%5==0)?250:((i%3==0)?240:222));
         dl->AddCircleFilled(ImVec2(px,py),r,C(shade,shade,shade+((shade<250)?2:0),a),8);
     }
 }
