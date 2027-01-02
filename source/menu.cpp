@@ -195,8 +195,10 @@ static float g_openAnim = 0.0f;
 // Smooth selection highlight position; kept independent from input and rendering setup.
 static float g_selectionVisual = 3.0f;
 static int g_selectionTarget = 3;
-static char g_toast[160] = {};
-static uint64_t g_toastAt = 0;
+static char g_toasts[3][160] = {};
+static uint64_t g_toastTimes[3] = {};
+static uint64_t g_toastForcedFadeAt = 0;
+static int g_toastCount = 0;
 static volatile int g_toastLock = 0;
 static const char* kChoices[] = { "Default", "Compact", "Expanded" };
 static ImU32 C(int r,int g,int b,int a=255);
@@ -711,44 +713,83 @@ static void DrawMenu(uint32_t w,uint32_t h) {
     ImGui::PopStyleVar(4);
 }
 static void DrawToast(uint32_t w) {
-    LockToast();
-    char msg[160]; strncpy(msg,g_toast,sizeof(msg)-1); msg[sizeof(msg)-1]=0;
-    uint64_t at=g_toastAt;
     const uint64_t now=sceKernelGetProcessTime();
-    if(msg[0] && !at) { g_toastAt=now; at=now; }
-    UnlockToast();
-    if(!msg[0] || !at) return;
     const float duration=g_toastDuration;
-    const float age=(float)(now-at)/1000000.0f;
-    if(age>duration) {
+    const float gap=8.0f, width=322.0f, height=68.0f;
+    char messages[3][160] = {};
+    uint64_t times[3] = {};
+    uint64_t forcedFadeAt=0;
+    int count=0;
+
+    LockToast();
+    for(int i=0;i<g_toastCount && i<3;i++) {
+        strncpy(messages[i],g_toasts[i],sizeof(messages[i])-1);
+        times[i]=g_toastTimes[i];
+    }
+    count=g_toastCount;
+    forcedFadeAt=g_toastForcedFadeAt;
+    UnlockToast();
+
+    bool removeFirst=false;
+    if(count>0) {
+        const float oldestAge=(float)(now-times[0])/1000000.0f;
+        if(oldestAge>=duration) removeFirst=true;
+        if(forcedFadeAt && now>=forcedFadeAt &&
+           (float)(now-forcedFadeAt)/1000000.0f>=0.30f) removeFirst=true;
+    }
+
+    if(removeFirst) {
         LockToast();
-        if(g_toastHead!=g_toastTail) {
-            strncpy(g_toast,g_toastQueue[g_toastHead],sizeof(g_toast)-1);
+        for(int i=1;i<g_toastCount;i++) {
+            strncpy(g_toasts[i-1],g_toasts[i],sizeof(g_toasts[i-1])-1);
+            g_toasts[i-1][sizeof(g_toasts[i-1])-1]=0;
+            g_toastTimes[i-1]=g_toastTimes[i];
+        }
+        if(g_toastCount>0) {
+            g_toastCount--;
+            g_toasts[g_toastCount][0]=0;
+            g_toastTimes[g_toastCount]=0;
+        }
+        g_toastForcedFadeAt=0;
+        if(g_toastHead!=g_toastTail && g_toastCount<3) {
+            strncpy(g_toasts[g_toastCount],g_toastQueue[g_toastHead],sizeof(g_toasts[0])-1);
+            g_toasts[g_toastCount][sizeof(g_toasts[0])-1]=0;
+            g_toastTimes[g_toastCount]=now;
+            g_toastCount++;
             g_toastHead=(g_toastHead+1)%5;
-            g_toastAt=now;
-        } else { g_toast[0]=0; g_toastAt=0; }
+        }
         UnlockToast();
         return;
     }
-    float a=1.0f;
-    if(age<0.18f) a=age/0.18f;
-    else if(age>duration-0.55f) a=(duration-age)/0.55f;
-    if(a<0) a=0; if(a>1) a=1;
-    const float width=322.0f, height=68.0f;
-    const float x=26.0f-(1.0f-a)*18.0f, y=26.0f;
-    ImDrawList* dl=ImGui::GetForegroundDrawList();
-    const int alpha=(int)(246*a);
-    dl->AddRectFilled(ImVec2(x,y),ImVec2(x+width,y+height),C(13,14,16,alpha),8.0f);
-    dl->AddRect(ImVec2(x,y),ImVec2(x+width,y+height),C(91,94,100,(int)(205*a)),8.0f,0,1.0f);
-    dl->AddRectFilled(ImVec2(x+1,y+1),ImVec2(x+width-1,y+3),C(174,177,183,(int)(230*a)),7.0f);
-    dl->AddRectFilled(ImVec2(x+7,y+7),ImVec2(x+30,y+50),C(34,36,40,(int)(245*a)),5.0f);
-    dl->AddRect(ImVec2(x+7,y+7),ImVec2(x+30,y+50),C(105,108,114,(int)(210*a)),5.0f,0,1.0f);
-    DrawSolaceLogo(dl,ImVec2(x+10,y+12),ImVec2(x+27,y+45),alpha);
-    dl->AddText(ImVec2(x+39,y+9),C(245,246,248,alpha),"Solace");
-    char toastFit[128]; FitLabel(toastFit,sizeof(toastFit),msg,width-51.0f);
-    dl->AddText(ImVec2(x+39,y+29),C(205,208,213,alpha),toastFit);
-    dl->AddRectFilled(ImVec2(x+10,y+height-4),ImVec2(x+width-10,y+height-2),C(61,64,70,(int)(205*a)),1.0f);
-    dl->AddRectFilled(ImVec2(x+10,y+height-4),ImVec2(x+10+(width-20)*(1.0f-age/duration),y+height-2),C(190,193,199,(int)(235*a)),1.0f);
+
+    for(int i=0;i<count;i++) {
+        if(!messages[i][0] || !times[i]) continue;
+        const float age=(float)(now-times[i])/1000000.0f;
+        float a=1.0f;
+        if(age<0.18f) a=age/0.18f;
+        else if(age>duration-0.55f) a=(duration-age)/0.55f;
+        if(i==0 && forcedFadeAt && now>=forcedFadeAt) {
+            const float forcedAge=(float)(now-forcedFadeAt)/1000000.0f;
+            const float forcedAlpha=1.0f-forcedAge/0.30f;
+            if(forcedAlpha<a) a=forcedAlpha;
+        }
+        if(a<0) a=0; if(a>1) a=1;
+        const float x=26.0f-(1.0f-a)*18.0f;
+        const float y=26.0f+i*(height+gap);
+        ImDrawList* dl=ImGui::GetForegroundDrawList();
+        const int alpha=(int)(246*a);
+        dl->AddRectFilled(ImVec2(x,y),ImVec2(x+width,y+height),C(13,14,16,alpha),8.0f);
+        dl->AddRect(ImVec2(x,y),ImVec2(x+width,y+height),C(91,94,100,(int)(205*a)),8.0f,0,1.0f);
+        dl->AddRectFilled(ImVec2(x+1,y+1),ImVec2(x+width-1,y+3),C(174,177,183,(int)(230*a)),7.0f);
+        dl->AddRectFilled(ImVec2(x+7,y+7),ImVec2(x+30,y+50),C(34,36,40,(int)(245*a)),5.0f);
+        dl->AddRect(ImVec2(x+7,y+7),ImVec2(x+30,y+50),C(105,108,114,(int)(210*a)),5.0f,0,1.0f);
+        DrawSolaceLogo(dl,ImVec2(x+10,y+12),ImVec2(x+27,y+45),alpha);
+        dl->AddText(ImVec2(x+39,y+9),C(245,246,248,alpha),"Solace");
+        char toastFit[128]; FitLabel(toastFit,sizeof(toastFit),messages[i],width-51.0f);
+        dl->AddText(ImVec2(x+39,y+29),C(205,208,213,alpha),toastFit);
+        dl->AddRectFilled(ImVec2(x+10,y+height-4),ImVec2(x+width-10,y+height-2),C(61,64,70,(int)(205*a)),1.0f);
+        dl->AddRectFilled(ImVec2(x+10,y+height-4),ImVec2(x+10+(width-20)*(1.0f-age/duration),y+height-2),C(190,193,199,(int)(235*a)),1.0f);
+    }
 }
 static void ResetSetting(int page,int item) {
     if(page<0||page>=PAGE_COUNT||item<0||item>=12) return;
@@ -856,13 +897,22 @@ void Init() {
 bool IsOpen(){return g_open;}
 void SetFps(float fps){g_fps=fps;}
 void Notify(const char* msg) {
-    if(!msg) return;
+    if(!msg || !msg[0]) return;
+    const uint64_t now=sceKernelGetProcessTime();
     LockToast();
-    if(!g_toast[0]) {
-        strncpy(g_toast,msg,sizeof(g_toast)-1); g_toast[sizeof(g_toast)-1]=0; g_toastAt=0;
+    if(g_toastCount<3) {
+        strncpy(g_toasts[g_toastCount],msg,sizeof(g_toasts[0])-1);
+        g_toasts[g_toastCount][sizeof(g_toasts[0])-1]=0;
+        g_toastTimes[g_toastCount]=now;
+        g_toastCount++;
     } else {
         const int next=(g_toastTail+1)%5;
-        if(next!=g_toastHead) { strncpy(g_toastQueue[g_toastTail],msg,sizeof(g_toastQueue[0])-1); g_toastQueue[g_toastTail][sizeof(g_toastQueue[0])-1]=0; g_toastTail=next; }
+        if(next!=g_toastHead) {
+            strncpy(g_toastQueue[g_toastTail],msg,sizeof(g_toastQueue[0])-1);
+            g_toastQueue[g_toastTail][sizeof(g_toastQueue[0])-1]=0;
+            g_toastTail=next;
+        }
+        if(!g_toastForcedFadeAt) g_toastForcedFadeAt=now;
     }
     UnlockToast();
 }
@@ -976,7 +1026,7 @@ ImDrawData* Frame(uint32_t w,uint32_t h) {
     if(!OvGnm::FontTexture()) return nullptr;
     EnsureSolaceLogoTexture();
     LockToast();
-    const bool hasToast=g_toast[0]!=0;
+    const bool hasToast=g_toastCount>0;
     UnlockToast();
     if(!g_open && g_openAnim<=0.01f && !hasToast) return nullptr;
     ImGuiIO& io=ImGui::GetIO();
