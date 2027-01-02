@@ -159,8 +159,8 @@ void* OvHookThread(void*) {
         const bool padHooked = perFn[H_PADSTATE] > 0 || perFn[H_PADREAD] > 0 || perFn[H_PADREADEXT] > 0;
         if (!announced && flipHooked && padHooked) {
             announced = true;
-            OvNotify("HAVIK hooks ready  |  R3 + R1 opens menu");
-            OvLog("[HAVIK] ready: display flip and controller hooks are active");
+            OvNotify("Solace hooks ready  |  R3 + R1 opens menu");
+            OvLog("[Solace] ready: display flip and controller hooks are active");
         }
         if (mask == want && want) {
             OvLog("[Hooks] finished hooking game functions: %d hooked mask %x/%x", total, mask, want);
