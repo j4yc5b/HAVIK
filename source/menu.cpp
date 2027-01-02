@@ -59,18 +59,19 @@ static bool DecodeLogoBase64(uint8_t* output, size_t capacity, size_t& written) 
     }
     return written > 8;
 }
-static bool EnsureNotificationIconFile() {
-    static bool attempted = false;
-    static bool ready = false;
-    if (attempted) return ready;
-    attempted = true;
+static bool EnsureSolaceFolders() {
+    const int root = sceKernelMkdir("/data/Solace", 0777);
+    const int scripts = sceKernelMkdir("/data/Solace/scripts", 0777);
+    OvLog("[SOLACE] storage folders checked (root=%d scripts=%d)", root, scripts);
+    return true;
+}
+static bool WriteSolaceLogoFile(const char* path) {
     static uint8_t pngData[(sizeof(kSolaceLogoPngBase64) * 3) / 4 + 4];
     size_t pngSize = 0;
     if (!DecodeLogoBase64(pngData, sizeof(pngData), pngSize)) {
         OvLog("[SOLACE] notification icon decode failed");
         return false;
     }
-    const char* path = "/user/data/SOLACE_icon.png";
     int fd = sceKernelOpen(path, 0x601, 0777);
     if (fd < 0) {
         OvLog("[SOLACE] notification icon open failed: %d", fd);
@@ -83,9 +84,19 @@ static bool EnsureNotificationIconFile() {
         written += (size_t)n;
     }
     sceKernelClose(fd);
-    ready = written == pngSize;
-    OvLog("[SOLACE] notification icon file %s (%u bytes)", ready ? "ready" : "write incomplete", (unsigned)written);
+    const bool ready = written == pngSize;
+    OvLog("[SOLACE] logo file %s: %s (%u bytes)", ready ? "ready" : "write incomplete", path, (unsigned)written);
     return ready;
+}
+static bool EnsureNotificationIconFile() {
+    static bool attempted = false;
+    static bool ready = false;
+    if (attempted) return ready;
+    attempted = true;
+    ready = WriteSolaceLogoFile("/data/Solace/Solace_icon.png");
+    // Keep the existing ShellUI URI location as a compatibility copy.
+    const bool legacyReady = WriteSolaceLogoFile("/user/data/SOLACE_icon.png");
+    return ready && legacyReady;
 }
 static void EnsureSolaceLogoTexture() {
     if (g_solaceLogoAttempted) return;
@@ -198,7 +209,7 @@ static void SaveConfig() {
     memcpy(cfg.lastSel, g_lastSel, sizeof(g_lastSel));
     cfg.page = g_page;
     cfg.profileSlot = g_configSlot;
-    char configPath[40]; snprintf(configPath,sizeof(configPath),"/data/HAVIK_%d.cfg",g_configSlot+1);
+    char configPath[64]; snprintf(configPath,sizeof(configPath),"/data/Solace/Solace_%d.cfg",g_configSlot+1);
     int fd = sceKernelOpen(configPath, 0x601, 0777);
     if (fd < 0) { OvNotify("Could not save HAVIK config"); return; }
     int written=0;
@@ -212,8 +223,13 @@ static void SaveConfig() {
 }
 static void LoadConfig(bool quiet=false) {
     HavikConfig cfg = {};
-    char configPath[40]; snprintf(configPath,sizeof(configPath),"/data/HAVIK_%d.cfg",g_configSlot+1);
+    char configPath[64]; snprintf(configPath,sizeof(configPath),"/data/Solace/Solace_%d.cfg",g_configSlot+1);
     int fd = sceKernelOpen(configPath, 0, 0);
+    if (fd < 0) {
+        // One-time compatibility fallback for configurations saved by older builds.
+        char legacyPath[40]; snprintf(legacyPath,sizeof(legacyPath),"/data/HAVIK_%d.cfg",g_configSlot+1);
+        fd = sceKernelOpen(legacyPath, 0, 0);
+    }
     if (fd < 0) { if(!quiet) OvNotify("No saved HAVIK config found"); return; }
     const int n = (int)sceKernelRead(fd, &cfg, sizeof(cfg));
     sceKernelClose(fd);
@@ -753,6 +769,7 @@ static void Adjust(int dir) {
 }
 namespace OvMenu {
 void Init() {
+    EnsureSolaceFolders();
     ImGui::CreateContext();
     ImGuiIO& io=ImGui::GetIO(); io.IniFilename=nullptr;
     ImFontConfig cfg; cfg.FontDataOwnedByAtlas=false;
