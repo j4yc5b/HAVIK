@@ -622,20 +622,23 @@ static int RootMenuCount(int page) {
         default: return (int)(sizeof(kRecentItems)/sizeof(kRecentItems[0]));
     }
 }
+static int MenuPageForDisplay() { return g_submenu>=0?g_submenu:g_submenuDraw; }
 static const MenuItem* CurrentMenuItems() {
-    if(g_submenu<0) return nullptr;
-    if(g_menuDepth<=1) return RootMenuItems(g_submenu);
-    const MenuItem* parent=RootMenuItems(g_submenu);
+    const int page=MenuPageForDisplay();
+    if(page<0 || page>=12) return nullptr;
+    if(g_menuDepth<=1) return RootMenuItems(page);
+    const MenuItem* parent=RootMenuItems(page);
     const int parentIndex=g_levelSel[1];
-    if(parentIndex<0 || parentIndex>=RootMenuCount(g_submenu)) return nullptr;
+    if(parentIndex<0 || parentIndex>=RootMenuCount(page)) return nullptr;
     return parent[parentIndex].children;
 }
 static int CurrentMenuCount() {
-    if(g_submenu<0) return 0;
-    if(g_menuDepth<=1) return RootMenuCount(g_submenu);
-    const MenuItem* parent=RootMenuItems(g_submenu);
+    const int page=MenuPageForDisplay();
+    if(page<0 || page>=12) return 0;
+    if(g_menuDepth<=1) return RootMenuCount(page);
+    const MenuItem* parent=RootMenuItems(page);
     const int parentIndex=g_levelSel[1];
-    if(parentIndex<0 || parentIndex>=RootMenuCount(g_submenu)) return 0;
+    if(parentIndex<0 || parentIndex>=RootMenuCount(page)) return 0;
     return parent[parentIndex].childCount;
 }
 static const MenuItem* CurrentMenuItem() {
@@ -689,7 +692,8 @@ static void DrawSubmenu(ImDrawList* dl,const ImVec2& menuPos,float menuW,float m
     const float targetScroll=fminf(maxScroll,fmaxf(0.0f,(float)g_levelSel[depth]-(viewportRows-1.0f)));
     g_levelScroll[depth]+=(targetScroll-g_levelScroll[depth])*(1.0f-expf(ImGui::GetIO().DeltaTime*14.0f));
     const float helpY=y+panelH+7.0f*scale,helpH=58.0f*scale;
-    const char* title=depth==1?kVisualCategories[g_submenu]:RootMenuItems(g_submenu)[g_levelSel[1]].label;
+    const int page=MenuPageForDisplay();
+    const char* title=depth==1?kVisualCategories[page]:RootMenuItems(page)[g_levelSel[1]].label;
 
     dl->AddRectFilled(ImVec2(x,y),ImVec2(x+menuW,y+panelH),C(8,8,9,(int)(250*a)),9.0f*scale);
     dl->AddRect(ImVec2(x,y),ImVec2(x+menuW,y+panelH),C(45,47,51,(int)(175*a)),9.0f*scale,0,1.0f*scale);
