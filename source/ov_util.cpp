@@ -39,7 +39,7 @@ void OvInitStorage() {
     for (size_t i = 0; i < sizeof(dirs) / sizeof(dirs[0]); ++i) {
         if (!EnsureDirectory(dirs[i])) {
             ok = false;
-            sceKernelDebugOutText(0, "[HAVIK] directory creation failed: %s\\n", dirs[i]);
+            sceKernelDebugOutText(0, "[Solace] directory creation failed: %s\\n", dirs[i]);
         }
     }
     if (ok) OvLog("[STORAGE] Solace folder structure ready");
