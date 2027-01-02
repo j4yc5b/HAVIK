@@ -94,15 +94,48 @@ static bool WriteSolaceLogoFile(const char* path) {
     OvLog("[SOLACE] logo file %s: %s (%u bytes)", ready ? "ready" : "write incomplete", path, (unsigned)written);
     return ready;
 }
+static bool VerifyNotificationPngFile(const char* path) {
+    uint8_t header[24] = {};
+    const int fd = sceKernelOpen(path, 0, 0);
+    if (fd < 0) {
+        OvLog("[SOLACE] notification icon readback open failed: %d (%s)", fd, path);
+        return false;
+    }
+    const int count = (int)sceKernelRead(fd, header, sizeof(header));
+    sceKernelClose(fd);
+    static const uint8_t pngSignature[8] = { 137, 80, 78, 71, 13, 10, 26, 10 };
+    bool signatureOk = count == (int)sizeof(header);
+    for (int i = 0; signatureOk && i < 8; ++i)
+        signatureOk = header[i] == pngSignature[i];
+    if (!signatureOk) {
+        OvLog("[SOLACE] notification icon readback invalid: %s (read %d bytes)", path, count);
+        return false;
+    }
+    const unsigned width = ((unsigned)header[16] << 24) | ((unsigned)header[17] << 16) |
+                           ((unsigned)header[18] << 8) | (unsigned)header[19];
+    const unsigned height = ((unsigned)header[20] << 24) | ((unsigned)header[21] << 16) |
+                            ((unsigned)header[22] << 8) | (unsigned)header[23];
+    OvLog("[SOLACE] notification PNG verified: %s (%ux%u)", path, width, height);
+    return width > 0 && height > 0;
+}
 static bool EnsureNotificationIconFile() {
     static bool attempted = false;
-    static bool ready = false;
-    if (attempted) return ready;
+    static bool shellUiReady = false;
+    if (attempted) return shellUiReady;
     attempted = true;
-    ready = WriteSolaceLogoFile("/data/Solace/Images/Solace_icon.png");
-    // Keep the existing ShellUI URI location as a compatibility copy.
-    const bool legacyReady = WriteSolaceLogoFile("/user/data/SOLACE_icon.png");
-    return ready && legacyReady;
+
+    const bool storageWritten = WriteSolaceLogoFile("/data/Solace/Images/Solace_icon.png");
+    const bool shellUiWritten = WriteSolaceLogoFile("/user/data/SOLACE_icon.png");
+    const bool storageVerified = storageWritten &&
+        VerifyNotificationPngFile("/data/Solace/Images/Solace_icon.png");
+    shellUiReady = shellUiWritten && VerifyNotificationPngFile("/user/data/SOLACE_icon.png");
+
+    OvLog("[SOLACE] notification icon status: storage=%s, ShellUI=%s",
+          storageVerified ? "verified" : "failed",
+          shellUiReady ? "verified" : "failed");
+    // The notification uses /user/data, so only that exact copy determines
+    // whether the custom URI is safe to submit. The storage copy is independent.
+    return shellUiReady;
 }
 static void EnsureSolaceLogoTexture() {
     if (g_solaceLogoAttempted) return;
