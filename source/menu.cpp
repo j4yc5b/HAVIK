@@ -430,14 +430,20 @@ static void DrawSubmenu(ImDrawList* dl, const ImVec2& menuPos, float menuW,
     dl->AddLine(ImVec2(px,py+headerH+sectionH),ImVec2(px+menuW,py+headerH+sectionH),
         C(36,36,42,alpha),1.0f*scale);
 
-    const float highlightY=rowsY+(float)g_subSel*rowH;
-    dl->AddRectFilledMultiColor(ImVec2(px,highlightY),ImVec2(px+menuW,highlightY+rowH),
-        C(67,0,153,alpha),C(83,0,174,alpha),C(42,0,103,alpha),C(56,0,130,alpha));
-    dl->AddRectFilled(ImVec2(px+menuW-3.0f*scale,highlightY),
-        ImVec2(px+menuW,highlightY+rowH),C(153,57,255,alpha));
+    // Keep the six submenu entries spaced evenly, but make each selectable
+    // row the same compact height as a main-menu row.
+    const float buttonH=32.0f*scale;
+    const float highlightY=rowsY+(float)g_subSel*rowH+(rowH-buttonH)*0.5f;
+    dl->AddRectFilled(ImVec2(px+5.0f*scale,highlightY),
+        ImVec2(px+menuW-5.0f*scale,highlightY+buttonH),C(91,28,137,alpha),4.0f*scale);
+    dl->AddRect(ImVec2(px+5.0f*scale,highlightY),
+        ImVec2(px+menuW-5.0f*scale,highlightY+buttonH),C(190,118,239,(int)(170*g_subAnim)),4.0f*scale,0,1.0f*scale);
+    dl->AddRectFilled(ImVec2(px+menuW-8.0f*scale,highlightY+5.0f*scale),
+        ImVec2(px+menuW-5.0f*scale,highlightY+buttonH-5.0f*scale),C(153,57,255,alpha),1.5f*scale);
 
     for(int i=0;i<kSubItemCount;i++) {
         const float ry=rowsY+(float)i*rowH;
+        const float buttonY=ry+(rowH-buttonH)*0.5f;
         const bool selected=(i==g_subSel);
         dl->AddText(ImVec2(px+14.0f*scale,ry+(rowH-13.0f*scale)*0.5f),
             selected?C(255,255,255,alpha):C(221,221,225,alpha),kSubLabels[i]);
@@ -451,7 +457,7 @@ static void DrawSubmenu(ImDrawList* dl, const ImVec2& menuPos, float menuW,
                 C(190,111,244,alpha),1.5f*scale);
         } else {
             const float box=15.0f*scale, bx=px+menuW-29.0f*scale;
-            const float by=ry+(rowH-15.0f*scale)*0.5f, inset=3.0f*scale;
+            const float by=buttonY+(buttonH-15.0f*scale)*0.5f, inset=3.0f*scale;
             dl->AddRect(ImVec2(bx,by),ImVec2(bx+box,by+box),
                 C(174,151,190,alpha),2.0f*scale,0,1.0f*scale);
             const float fill=g_subToggleAnim[page][i];
