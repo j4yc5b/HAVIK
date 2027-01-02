@@ -124,20 +124,13 @@ static bool EnsureNotificationIconFile() {
     if (attempted) return notificationIconReady;
     attempted = true;
 
-    // Keep the editable copy in Solace storage, then place a second copy in
-    // the ShellUI-visible user data directory used by PS4 notifications.
-    const char* const storagePath = "/data/Solace/Images/Solace_icon.png";
-    const char* const shellUiPath = "/user/data/SOLACE_icon.png";
-    const bool storageWritten = WriteSolaceLogoFile(storagePath);
-    const bool storageVerified = storageWritten && VerifyNotificationPngFile(storagePath);
+    // Use the Solace image path that verified successfully on-console.
+    // The alternate /user/data location fails to open on this PS4 environment.
+    const char* const notificationPath = "/data/Solace/Images/Solace_icon.png";
+    const bool written = WriteSolaceLogoFile(notificationPath);
+    notificationIconReady = written && VerifyNotificationPngFile(notificationPath);
 
-    const int mkdirResult = sceKernelMkdir("/user/data", 0777);
-    OvLog("[SOLACE] ShellUI data directory check: %d", mkdirResult);
-    const bool shellUiWritten = WriteSolaceLogoFile(shellUiPath);
-    notificationIconReady = shellUiWritten && VerifyNotificationPngFile(shellUiPath);
-
-    OvLog("[SOLACE] notification icon status: storage=%s, ShellUI=%s",
-          storageVerified ? "verified" : "failed",
+    OvLog("[SOLACE] notification icon status: /data/Solace=%s",
           notificationIconReady ? "verified" : "failed");
     return notificationIconReady;
 }
@@ -831,7 +824,7 @@ void Init() {
     static bool launchNotificationSent=false;
     if(!launchNotificationSent) {
         const bool customIconReady = EnsureNotificationIconFile();
-        const char* iconUri = customIconReady ? "file://user/data/SOLACE_icon.png" : "cxml://psnotification/tex_icon_system";
+        const char* iconUri = customIconReady ? "file://data/Solace/Images/Solace_icon.png" : "cxml://psnotification/tex_icon_system";
         OrbisNotificationRequest request = {};
         request.type = NotificationRequest;
         request.targetId = -1;
