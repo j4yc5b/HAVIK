@@ -1,4 +1,4 @@
-// HAVIK shared declarations. GPU renderer remains the VansOverlay baseline.
+// Solace shared declarations. GPU renderer remains the VansOverlay baseline.
 #pragma once
 #include <stdint.h>
 #include <stddef.h>
