@@ -59,6 +59,34 @@ static bool DecodeLogoBase64(uint8_t* output, size_t capacity, size_t& written) 
     }
     return written > 8;
 }
+static bool EnsureNotificationIconFile() {
+    static bool attempted = false;
+    static bool ready = false;
+    if (attempted) return ready;
+    attempted = true;
+    static uint8_t pngData[(sizeof(kSolaceLogoPngBase64) * 3) / 4 + 4];
+    size_t pngSize = 0;
+    if (!DecodeLogoBase64(pngData, sizeof(pngData), pngSize)) {
+        OvLog("[SOLACE] notification icon decode failed");
+        return false;
+    }
+    const char* path = "/user/data/SOLACE_icon.png";
+    int fd = sceKernelOpen(path, 0x601, 0777);
+    if (fd < 0) {
+        OvLog("[SOLACE] notification icon open failed: %d", fd);
+        return false;
+    }
+    size_t written = 0;
+    while (written < pngSize) {
+        const int n = (int)sceKernelWrite(fd, pngData + written, (int)(pngSize - written));
+        if (n <= 0) break;
+        written += (size_t)n;
+    }
+    sceKernelClose(fd);
+    ready = written == pngSize;
+    OvLog("[SOLACE] notification icon file %s (%u bytes)", ready ? "ready" : "write incomplete", (unsigned)written);
+    return ready;
+}
 static void EnsureSolaceLogoTexture() {
     if (g_solaceLogoAttempted) return;
     g_solaceLogoAttempted = true;
@@ -722,14 +750,16 @@ void Init() {
     g_toastDuration=g_selectors[PAGE_SETTINGS][5]==0?2.0f:g_selectors[PAGE_SETTINGS][5]==1?3.2f:5.0f;
     static bool launchNotificationSent=false;
     if(!launchNotificationSent) {
+        const bool customIconReady = EnsureNotificationIconFile();
+        const char* iconUri = customIconReady ? "file://user/data/SOLACE_icon.png" : "cxml://psnotification/tex_icon_system";
         OrbisNotificationRequest request = {};
         request.type = NotificationRequest;
         request.targetId = -1;
         request.useIconImageUri = 1;
-        strncpy(request.message,"SOLACE loaded for Grand Theft Auto V",sizeof(request.message)-1);
-        strncpy(request.iconUri,"cxml://psnotification/tex_icon_system",sizeof(request.iconUri)-1);
+        strncpy(request.message,"SOLACE loaded",sizeof(request.message)-1);
+        strncpy(request.iconUri,iconUri,sizeof(request.iconUri)-1);
         const int notifyResult=sceKernelSendNotificationRequest(0,&request,sizeof(request),0);
-        OvLog("[SOLACE] PS4 launch notification result: %d",notifyResult);
+        OvLog("[SOLACE] PS4 launch notification result: %d (custom icon: %s)",notifyResult,customIconReady?"yes":"no");
         launchNotificationSent=true;
     }
     OvLog("[SOLACE] UI context ready");
