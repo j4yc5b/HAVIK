@@ -823,8 +823,11 @@ void Init() {
     g_toastDuration=g_selectors[PAGE_SETTINGS][5]==0?2.0f:g_selectors[PAGE_SETTINGS][5]==1?3.2f:5.0f;
     static bool launchNotificationSent=false;
     if(!launchNotificationSent) {
-        const bool customIconReady = EnsureNotificationIconFile();
-        const char* iconUri = customIconReady ? "file://data/Solace/Images/Solace_icon.png" : "cxml://psnotification/tex_icon_system";
+        const bool localIconCopyReady = EnsureNotificationIconFile();
+        // ShellUI cannot read the plugin's /data mount. PS4-Notify documents
+        // web image URIs as a supported source, so serve the embedded logo
+        // from this public, version-controlled PNG instead.
+        const char* iconUri = "https://raw.githubusercontent.com/j4yc5b/SOLACE/main/assets/Solace_icon.png";
         OrbisNotificationRequest request = {};
         request.type = NotificationRequest;
         request.targetId = -1;
@@ -832,7 +835,8 @@ void Init() {
         strncpy(request.message,"Solace loaded",sizeof(request.message)-1);
         strncpy(request.iconUri,iconUri,sizeof(request.iconUri)-1);
         const int notifyResult=sceKernelSendNotificationRequest(0,&request,sizeof(request),0);
-        OvLog("[SOLACE] PS4 launch notification result: %d (custom icon: %s)",notifyResult,customIconReady?"yes":"no");
+        OvLog("[SOLACE] PS4 launch notification result: %d (remote icon URI submitted; local copy: %s)",
+              notifyResult,localIconCopyReady?"verified":"failed");
         launchNotificationSent=true;
     }
     OvLog("[SOLACE] UI context ready");
