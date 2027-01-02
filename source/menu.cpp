@@ -539,13 +539,13 @@ struct MenuItem { const char* label; int type; const MenuItem* children; int chi
 
 // Third-level pages. These are UI entries; game-effect handlers are separate work.
 static const MenuItem kCharacterItems[] = { SOLACE_A("Michael"), SOLACE_A("Franklin"), SOLACE_A("Trevor"), SOLACE_A("Freemode Male"), SOLACE_A("Freemode Female"), SOLACE_A("Input Model") };
-static const MenuItem kModelItems[] = { SOLACE_B("Player", kCharacterItems), SOLACE_B("Animal", kCharacterItems), SOLACE_A("Cutscene Models"), SOLACE_A("Story Models"), SOLACE_A("Multiplayer Models"), SOLACE_A("Ambient Female"), SOLACE_A("Ambient Male") };
+static const MenuItem kModelItems[] = { SOLACE_A("Player Models"), SOLACE_A("Animal Models"), SOLACE_A("Cutscene Models"), SOLACE_A("Story Models"), SOLACE_A("Multiplayer Models"), SOLACE_A("Ambient Female"), SOLACE_A("Ambient Male") };
 static const MenuItem kAnimalItems[] = { SOLACE_A("Australian Shepherd"), SOLACE_A("Boar"), SOLACE_A("Cat"), SOLACE_A("Chimp"), SOLACE_A("Chop"), SOLACE_A("Cow"), SOLACE_A("Coyote"), SOLACE_A("Crow"), SOLACE_A("Deer"), SOLACE_A("Dolphin"), SOLACE_A("Fish") };
 static const MenuItem kMovementItems[] = { SOLACE_T("No Land Animation"), SOLACE_S("Climb Ladder Speed"), SOLACE_S("Super Jump Strength"), SOLACE_S("Super Run Multiplier"), SOLACE_T("Noclip"), SOLACE_S("Run Multiplier"), SOLACE_S("Swim Multiplier"), SOLACE_T("Disable Speed Cap") };
 static const MenuItem kHealthItems[] = { SOLACE_A("Clear Visible Damage"), SOLACE_A("Clear Visible Wetness"), SOLACE_A("Refill Health"), SOLACE_A("Refill Armor"), SOLACE_A("Refill Stamina"), SOLACE_A("Refill Oxygen"), SOLACE_T("Auto Refill Health"), SOLACE_T("Auto Refill Armor"), SOLACE_T("Auto Refill Stamina"), SOLACE_T("Auto Refill Oxygen") };
 static const MenuItem kAppearanceItems[] = { SOLACE_T("Show Player Name"), SOLACE_T("Show Rank"), SOLACE_T("Show Session"), SOLACE_T("Show Coordinates"), SOLACE_A("Player Card"), SOLACE_S("Alpha"), SOLACE_T("No Ragdoll"), SOLACE_T("No Sinking"), SOLACE_T("Reduced Collision") };
-static const MenuItem kAnimationItems[] = { SOLACE_A("Stop Animations"), SOLACE_T("Controllable"), SOLACE_S("Animation Speed"), SOLACE_B("Dance", kAnimalItems), SOLACE_B("Actions", kAnimalItems), SOLACE_B("Animals", kAnimalItems), SOLACE_A("Miscellaneous") };
-static const MenuItem kScenarioItems[] = { SOLACE_A("Stop Scenarios"), SOLACE_B("Ambient", kAnimalItems), SOLACE_B("Activities", kAnimalItems), SOLACE_B("Animals", kAnimalItems), SOLACE_B("Fitness", kAnimalItems), SOLACE_B("Industrial", kAnimalItems) };
+static const MenuItem kAnimationItems[] = { SOLACE_A("Stop Animations"), SOLACE_T("Controllable"), SOLACE_S("Animation Speed"), SOLACE_A("Dance"), SOLACE_A("Actions"), SOLACE_A("Animals"), SOLACE_A("Miscellaneous") };
+static const MenuItem kScenarioItems[] = { SOLACE_A("Stop Scenarios"), SOLACE_A("Ambient"), SOLACE_A("Activities"), SOLACE_A("Animals"), SOLACE_A("Fitness"), SOLACE_A("Industrial") };
 static const MenuItem kActivityItems[] = { SOLACE_A("Binoculars"), SOLACE_A("Human Statue"), SOLACE_A("Musician"), SOLACE_A("Fishing"), SOLACE_A("BBQ"), SOLACE_A("Yoga") };
 static const MenuItem kPlayerOptions[] = { SOLACE_T("Never Wanted"), SOLACE_A("Respawn"), SOLACE_A("Skydive"), SOLACE_S("Wanted Level Display"), SOLACE_T("Don't Drag Out of Car"), SOLACE_T("Swim Anywhere"), SOLACE_T("Superman Movement"), SOLACE_T("Forcefield Visual"), SOLACE_T("Shrink Visual") };
 static const MenuItem kPlayerItems[] = {
@@ -560,7 +560,7 @@ static const MenuItem kNetworkSession[] = { SOLACE_T("Show Session Card"), SOLAC
 static const MenuItem kNetworkItems[] = { SOLACE_B("Players", kNetworkPlayers), SOLACE_B("Session", kNetworkSession), SOLACE_B("Display", kNetworkPlayers), SOLACE_A("Connection Information") };
 
 static const MenuItem kSpawnerVehicle[] = { SOLACE_A("Sports"), SOLACE_A("Super"), SOLACE_A("Sedans"), SOLACE_A("Motorcycles"), SOLACE_A("Off-Road"), SOLACE_A("Aircraft"), SOLACE_A("Boats") };
-static const MenuItem kSpawnerPed[] = { SOLACE_B("Animals", kAnimalItems), SOLACE_B("Story Characters", kCharacterItems), SOLACE_A("Ambient Characters") };
+static const MenuItem kSpawnerPed[] = { SOLACE_A("Animals"), SOLACE_A("Story Characters"), SOLACE_A("Ambient Characters") };
 static const MenuItem kSpawnerObject[] = { SOLACE_A("Props"), SOLACE_A("Furniture"), SOLACE_A("Sports Equipment"), SOLACE_A("Utility Objects") };
 static const MenuItem kSpawnerItems[] = { SOLACE_B("Vehicles", kSpawnerVehicle), SOLACE_B("Peds", kSpawnerPed), SOLACE_B("Objects", kSpawnerObject) };
 
@@ -723,7 +723,7 @@ static void DrawSubmenu(ImDrawList* dl,const ImVec2& menuPos,float menuW,float m
             dl->AddRectFilled(ImVec2(sx,sy),ImVec2(sx+sw,sy+sh),on>0.5f?C(177,180,186,(int)(230*a)):C(58,60,64,(int)(220*a)),8.0f*scale);
             dl->AddCircleFilled(ImVec2(sx+8.0f*scale+(sw-16.0f*scale)*on,sy+sh*0.5f),6.0f*scale,C(245,246,248,(int)(250*a)),12);
         } else {
-            dl->AddText(ImVec2(right-35.0f*scale,ry+(rowH-14.0f*scale)*0.5f),C(130,132,137,(int)(225*a),"OPEN");
+            dl->AddText(ImVec2(right-35.0f*scale,ry+(rowH-14.0f*scale)*0.5f),C(130,132,137,(int)(225*a)),"OPEN");
         }
     }
     dl->PopClipRect();
