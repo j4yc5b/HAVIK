@@ -1,4 +1,4 @@
-// HAVIK menu presentation and input layer.
+// Solace menu presentation and input layer.
 // Renderer/GNM integration remains the known-good VansOverlay baseline.
 #include "ov.h"
 #include "ov_pad.h"
@@ -226,7 +226,7 @@ static uint64_t g_optionsDownAt = 0;
 static bool g_optionsTracking = false, g_optionsLongFired = false;
 static char g_toastQueue[5][160] = {};
 static int g_toastHead = 0, g_toastTail = 0;
-struct HavikConfig {
+struct SolaceConfig {
     char magic[8];
     uint32_t version;
     bool values[PAGE_COUNT][12];
@@ -238,8 +238,8 @@ struct HavikConfig {
     int profileSlot;
 };
 static void SaveConfig() {
-    HavikConfig cfg = {};
-    memcpy(cfg.magic, "HAVIKQ2", 7);
+    SolaceConfig cfg = {};
+    memcpy(cfg.magic, "SolaceQ2", 7);
     cfg.version = 2;
     memcpy(cfg.values, g_values, sizeof(g_values));
     memcpy(cfg.sliders, g_sliders, sizeof(g_sliders));
@@ -250,7 +250,7 @@ static void SaveConfig() {
     cfg.profileSlot = g_configSlot;
     char configPath[80]; snprintf(configPath,sizeof(configPath),"/data/Solace/Configs/Solace_%d.cfg",g_configSlot+1);
     int fd = sceKernelOpen(configPath, 0x601, 0777);
-    if (fd < 0) { OvNotify("Could not save HAVIK config"); return; }
+    if (fd < 0) { OvNotify("Could not save Solace config"); return; }
     int written=0;
     while(written<(int)sizeof(cfg)) {
         const int n=(int)sceKernelWrite(fd,((const char*)&cfg)+written,(int)sizeof(cfg)-written);
@@ -258,10 +258,10 @@ static void SaveConfig() {
         written+=n;
     }
     sceKernelClose(fd);
-    OvNotify(written == (int)sizeof(cfg) ? "HAVIK config saved" : "Config save incomplete");
+    OvNotify(written == (int)sizeof(cfg) ? "Solace config saved" : "Config save incomplete");
 }
 static void LoadConfig(bool quiet=false) {
-    HavikConfig cfg = {};
+    SolaceConfig cfg = {};
     char configPath[64]; snprintf(configPath,sizeof(configPath),"/data/Solace/Solace_%d.cfg",g_configSlot+1);
     int fd = sceKernelOpen(configPath, 0, 0);
     if (fd < 0) {
@@ -270,14 +270,14 @@ static void LoadConfig(bool quiet=false) {
         fd = sceKernelOpen(previousPath, 0, 0);
     }
     if (fd < 0) {
-        // Compatibility with older HAVIK profile files.
-        char legacyPath[40]; snprintf(legacyPath,sizeof(legacyPath),"/data/HAVIK_%d.cfg",g_configSlot+1);
+        // Compatibility with older Solace profile files.
+        char legacyPath[40]; snprintf(legacyPath,sizeof(legacyPath),"/data/Solace_%d.cfg",g_configSlot+1);
         fd = sceKernelOpen(legacyPath, 0, 0);
     }
-    if (fd < 0) { if(!quiet) OvNotify("No saved HAVIK config found"); return; }
+    if (fd < 0) { if(!quiet) OvNotify("No saved Solace config found"); return; }
     const int n = (int)sceKernelRead(fd, &cfg, sizeof(cfg));
     sceKernelClose(fd);
-    if (n != (int)sizeof(cfg) || memcmp(cfg.magic, "HAVIKQ2", 7) || cfg.version != 2) {
+    if (n != (int)sizeof(cfg) || memcmp(cfg.magic, "SolaceQ2", 7) || cfg.version != 2) {
         OvNotify("Saved config is invalid"); return;
     }
     memcpy(g_values, cfg.values, sizeof(g_values));
@@ -289,7 +289,7 @@ static void LoadConfig(bool quiet=false) {
     if(cfg.profileSlot>=0&&cfg.profileSlot<3) g_configSlot=cfg.profileSlot;
     if (cfg.page >= 0 && cfg.page < PAGE_COUNT) g_page = cfg.page;
     g_sel = g_lastSel[g_page];
-    OvNotify("HAVIK config loaded");
+    OvNotify("Solace config loaded");
 }
 static void RecordRecent(int page, int item) {
     for (int i=0;i<g_recentCount;i++) if (g_recentPage[i]==page && g_recentItem[i]==item) {
@@ -445,7 +445,7 @@ static void DrawRailIcon(ImDrawList* dl,int icon,ImVec2 center,float size,ImU32 
     if(icon<0 || icon>=13) return;
     const float cell=size/16.0f, left=center.x-size*0.5f, top=center.y-size*0.5f;
     for(int y=0;y<16;y++) {
-        const uint32_t bits=kHavikIconMasks[icon][y]; int x=0;
+        const uint32_t bits=kSolaceIconMasks[icon][y]; int x=0;
         while(x<16) {
             while(x<16 && !(bits&(1u<<x))) ++x;
             const int start=x;
@@ -776,7 +776,7 @@ static void ResetAll() {
     memset(g_favorites,0,sizeof(g_favorites));
     memset(g_recentPage,0,sizeof(g_recentPage)); memset(g_recentItem,0,sizeof(g_recentItem)); g_recentCount=0;
     g_page=PAGE_HOME; g_sel=0; g_viewMode=0; g_search[0]=0;
-    OvNotify("HAVIK preferences reset");
+    OvNotify("Solace preferences reset");
 }
 static ImU32 Accent(int alpha) {
     return C(174,177,183,alpha);
@@ -866,13 +866,13 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t,bool touchActive,uint16_t touchX
             g_sel=0; g_selectionVisual=0.0f; g_selectionTarget=0;
             g_subSel=0; g_subSelectionVisual=0.0f;
             g_circleTracking=false; g_circleLongFired=false; g_dragTouching=false;
-            OvLog("[HAVIK] menu opened (R3 + R1)");
+            OvLog("[Solace] menu opened (R3 + R1)");
             return combo;
         }
         return 0;
     }
 
-    // Only consume controls HAVIK owns. Unused game controls remain untouched.
+    // Only consume controls Solace owns. Unused game controls remain untouched.
     const uint32_t menuUsed=OV_BTN_UP|OV_BTN_DOWN|OV_BTN_CROSS|OV_BTN_CIRCLE|OV_BTN_TOUCHPAD|
         (g_submenu>=0 ? (OV_BTN_LEFT|OV_BTN_RIGHT) : 0u);
 
@@ -882,7 +882,7 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t,bool touchActive,uint16_t touchX
         }
         if(!g_circleLongFired && sceKernelGetProcessTime()-g_circleDownAt>=550000) {
             g_open=false; g_circleLongFired=true; g_dragTouching=false;
-            OvLog("[HAVIK] menu closed (Circle hold)");
+            OvLog("[Solace] menu closed (Circle hold)");
         }
         return OV_BTN_CIRCLE;
     }
@@ -891,10 +891,10 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t,bool touchActive,uint16_t touchX
             if(g_submenu>=0) {
                 g_submenu=-1;
                 g_subTransitionAt=sceKernelGetProcessTime();
-                OvLog("[HAVIK] submenu back (Circle tap)");
+                OvLog("[Solace] submenu back (Circle tap)");
             } else {
                 g_open=false;
-                OvLog("[HAVIK] menu closed (Circle tap)");
+                OvLog("[Solace] menu closed (Circle tap)");
             }
         }
         g_circleTracking=false; g_circleDownAt=0; g_circleLongFired=false;
