@@ -535,7 +535,7 @@ static void DrawSubmenu(ImDrawList* dl,const ImVec2& menuPos,float menuW,float m
         "CIRCLE  -  BACK     HOLD CIRCLE  -  CLOSE");
 }
 static void DrawMenu(uint32_t w,uint32_t h) {
-    const float baseW=440.0f,baseH=520.0f;
+    const float baseW=440.0f,baseH=560.0f;
     const float fitW=(float)w*0.90f/baseW,fitH=(float)h*0.90f/baseH;
     float scale=fminf(1.0f,fminf(fitW,fitH));
     if(scale<0.55f) scale=0.55f;
