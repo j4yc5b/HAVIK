@@ -901,7 +901,8 @@ ImDrawData* Frame(uint32_t w,uint32_t h) {
     if(g_selectionVisual<0.0f) g_selectionVisual=0.0f;
     if(g_selectionVisual>11.0f) g_selectionVisual=11.0f;
     if(fabsf(selectionGoal-g_selectionVisual)<0.002f) g_selectionVisual=selectionGoal;
-    const float speed=io.DeltaTime*6.0f;
+    const float closeSpeed=14.0f; // Faster close, while keeping a smooth fade-out.
+    const float speed=io.DeltaTime*(target<g_openAnim?closeSpeed:6.0f);
     const float toggleStep=1.0f-expf(-io.DeltaTime*15.0f);
     const float subTarget=g_submenu>=0?1.0f:0.0f;
     g_subAnim+=(subTarget-g_subAnim)*(1.0f-expf(-io.DeltaTime*7.0f));
