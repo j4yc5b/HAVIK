@@ -482,9 +482,10 @@ static const char* kVisualDescriptions[12] = {
 };
 static void DrawReferenceParticles(ImDrawList* dl,float x,float y,float w,float h,int alpha) {
     const float t=(float)sceKernelGetProcessTime()/1000000.0f;
-    for(int i=0;i<120;i++) {
+    // This routine is called for the main panel, submenu, and help panel.
+    // 40 per surface caps the total at about 120 while avoiding 360 draws.
+    for(int i=0;i<40;i++) {
         const float seed=(float)i;
-        // Keep the drift varied while increasing the fall rate by about 110%.
         const float fx=fmodf(seed*0.7548777f+0.13f+sinf(seed*1.71f)*0.11f+t*(0.00378f+(i%4)*0.000525f),1.0f);
         const float fy=fmodf(seed*0.5698403f+0.27f+cosf(seed*1.23f)*0.09f+t*(0.00378f+(i%3)*0.000462f),1.0f);
         const float px=x+fx*w, py=y+fy*h;
@@ -496,7 +497,7 @@ static void DrawReferenceParticles(ImDrawList* dl,float x,float y,float w,float 
 }
 static void DrawReferenceFooter(ImDrawList* dl,float x,float y,float w,float h,int page,int count,int alpha) {
     dl->AddLine(ImVec2(x+12,y),ImVec2(x+w-12,y),C(52,54,58,(int)(150*alpha/255.0f)),1.0f);
-    dl->AddText(ImVec2(x+16,y+9),C(139,142,148,alpha),"SOLACE");
+    dl->AddText(ImVec2(x+16,y+9),C(139,142,148,alpha),"Solace");
     char counter[24]; snprintf(counter,sizeof(counter),"%d / %d",page+1,count);
     const ImVec2 ts=ImGui::CalcTextSize(counter);
     dl->AddText(ImVec2(x+w-ts.x-16,y+9),C(139,142,148,alpha),counter);
@@ -616,7 +617,7 @@ static void DrawMenu(uint32_t w,uint32_t h) {
     DrawSolaceLogo(dl,ImVec2(p.x+11.0f*scale,p.y+7.0f*scale),
         ImVec2(p.x+33.0f*scale,p.y+34.0f*scale),rootAlpha);
     dl->AddText(ImGui::GetFont(),18.0f*scale,ImVec2(p.x+42.0f*scale,p.y+10.0f*scale),
-        C(239,240,242,rootAlpha),"SOLACE");
+        C(239,240,242,rootAlpha),"Solace");
 
     dl->PushClipRect(ImVec2(p.x+4,listTop),ImVec2(p.x+mw-4,listBottom),true);
     const float selectedY=listTop+g_selectionVisual*rowH;
@@ -675,7 +676,7 @@ static void DrawToast(uint32_t w) {
     dl->AddRect(ImVec2(x+12,y+17),ImVec2(x+46,y+51),C(105,108,114,(int)(210*a)),6.0f,0,1.0f);
     const ImVec2 mark=ImGui::CalcTextSize("S");
     dl->AddText(ImVec2(x+29.0f-mark.x*0.5f,y+25.0f),C(245,246,248,alpha),"S");
-    dl->AddText(ImVec2(x+58,y+12),C(245,246,248,alpha),"SOLACE");
+    dl->AddText(ImVec2(x+58,y+12),C(245,246,248,alpha),"Solace");
     char toastFit[128]; FitLabel(toastFit,sizeof(toastFit),msg,width-76.0f);
     dl->AddText(ImVec2(x+58,y+35),C(205,208,213,alpha),toastFit);
     dl->AddRectFilled(ImVec2(x+12,y+height-5),ImVec2(x+width-12,y+height-3),C(61,64,70,(int)(205*a)),1.0f);
@@ -758,7 +759,7 @@ void Init() {
         request.type = NotificationRequest;
         request.targetId = -1;
         request.useIconImageUri = 1;
-        strncpy(request.message,"SOLACE loaded",sizeof(request.message)-1);
+        strncpy(request.message,"Solace loaded",sizeof(request.message)-1);
         strncpy(request.iconUri,iconUri,sizeof(request.iconUri)-1);
         const int notifyResult=sceKernelSendNotificationRequest(0,&request,sizeof(request),0);
         OvLog("[SOLACE] PS4 launch notification result: %d (custom icon: %s)",notifyResult,customIconReady?"yes":"no");
