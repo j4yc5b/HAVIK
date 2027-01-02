@@ -743,8 +743,7 @@ static void DrawToast(uint32_t w) {
     dl->AddRectFilled(ImVec2(x+1,y+1),ImVec2(x+width-1,y+3),C(174,177,183,(int)(230*a)),7.0f);
     dl->AddRectFilled(ImVec2(x+12,y+17),ImVec2(x+46,y+51),C(34,36,40,(int)(245*a)),6.0f);
     dl->AddRect(ImVec2(x+12,y+17),ImVec2(x+46,y+51),C(105,108,114,(int)(210*a)),6.0f,0,1.0f);
-    const ImVec2 mark=ImGui::CalcTextSize("S");
-    dl->AddText(ImVec2(x+29.0f-mark.x*0.5f,y+25.0f),C(245,246,248,alpha),"S");
+    DrawSolaceLogo(dl,ImVec2(x+16,y+20),ImVec2(x+42,y+46),alpha);
     dl->AddText(ImVec2(x+58,y+12),C(245,246,248,alpha),"Solace");
     char toastFit[128]; FitLabel(toastFit,sizeof(toastFit),msg,width-76.0f);
     dl->AddText(ImVec2(x+58,y+35),C(205,208,213,alpha),toastFit);
