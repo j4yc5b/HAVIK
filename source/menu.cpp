@@ -270,15 +270,11 @@ static void SaveConfig() {
 }
 static void LoadConfig(bool quiet=false) {
     SolaceConfig cfg = {};
-    char configPath[64]; snprintf(configPath,sizeof(configPath),"/data/Solace/Solace_%d.cfg",g_configSlot+1);
+    // Read the same path used by SaveConfig first. Keep the older profile
+    // locations as fallbacks so existing user configurations remain usable.
+    char configPath[80]; snprintf(configPath,sizeof(configPath),"/data/Solace/Configs/Solace_%d.cfg",g_configSlot+1);
     int fd = sceKernelOpen(configPath, 0, 0);
     if (fd < 0) {
-        // Compatibility with the first Solace storage build.
-        char previousPath[64]; snprintf(previousPath,sizeof(previousPath),"/data/Solace/Solace_%d.cfg",g_configSlot+1);
-        fd = sceKernelOpen(previousPath, 0, 0);
-    }
-    if (fd < 0) {
-        // Compatibility with older Solace profile files.
         char legacyPath[40]; snprintf(legacyPath,sizeof(legacyPath),"/data/Solace_%d.cfg",g_configSlot+1);
         fd = sceKernelOpen(legacyPath, 0, 0);
     }
@@ -656,8 +652,9 @@ static const MenuItem kVehicleDamage[] = {
     SOLACE_T("Disable Engine Damage"), SOLACE_T("Disable Vehicle Deformation"),
     SOLACE_A("Restore Damage Settings")
 };
+// Keep this menu focused on vehicle-spawn workflows. Vehicle class browsing
+// lives under Spawner -> Vehicles, so this page does not repeat that submenu.
 static const MenuItem kVehicleSpawner[] = {
-    SOLACE_B("Browse Vehicle Classes", kSpawnerVehicle),
     SOLACE_A("Search by Model Name"), SOLACE_A("Spawn Random Vehicle"),
     SOLACE_A("Spawn Favorite Vehicle"), SOLACE_A("Spawn Last Vehicle"),
     SOLACE_T("Spawn Inside Vehicle"), SOLACE_T("Spawn With Engine Running"),
