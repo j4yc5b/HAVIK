@@ -734,14 +734,13 @@ ImDrawData* Frame(uint32_t w,uint32_t h) {
     io.Fonts->SetTexID((ImTextureID)(intptr_t)OvGnm::FontTexture());
     const float target=g_open?1.0f:0.0f;
     // Move one row at a time; wrap across the adjacent edge instead of jumping.
-    if(g_sel!=g_selectionTarget) {
-        if(g_selectionTarget==11 && g_sel==0) g_selectionVisual+=12.0f;
-        else if(g_selectionTarget==0 && g_sel==11) g_selectionVisual-=12.0f;
-        g_selectionTarget=g_sel;
-    }
+    if(g_sel!=g_selectionTarget) g_selectionTarget=g_sel;
+    float selectionGoal=(float)g_selectionTarget;
+    if(selectionGoal-g_selectionVisual>6.0f) selectionGoal-=12.0f;
+    else if(selectionGoal-g_selectionVisual< -6.0f) selectionGoal+=12.0f;
     const float selectionStep=1.0f-expf(-io.DeltaTime*18.0f);
-    g_selectionVisual+=((float)g_selectionTarget-g_selectionVisual)*selectionStep;
-    if(fabsf((float)g_selectionTarget-g_selectionVisual)<0.002f) g_selectionVisual=(float)g_selectionTarget;
+    g_selectionVisual+=(selectionGoal-g_selectionVisual)*selectionStep;
+    if(fabsf(selectionGoal-g_selectionVisual)<0.002f) g_selectionVisual=selectionGoal;
     const float speed=io.DeltaTime*9.0f;
     const float toggleStep=1.0f-expf(-io.DeltaTime*15.0f);
     const float subTarget=g_submenu>=0?1.0f:0.0f;
