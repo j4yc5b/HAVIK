@@ -59,6 +59,9 @@ static uint64_t g_circleDownAt = 0;
 static bool g_circleTracking = false;
 static bool g_circleLongFired = false;
 static float g_openAnim = 0.0f;
+// Smooth selection highlight position; kept independent from input and rendering setup.
+static float g_selectionVisual = 3.0f;
+static int g_selectionTarget = 3;
 static char g_toast[160] = {};
 static uint64_t g_toastAt = 0;
 static volatile int g_toastLock = 0;
@@ -447,14 +450,17 @@ static void DrawMenu(uint32_t w,uint32_t h) {
         C(245,245,248,255),counter);
     dl->AddLine(ImVec2(p.x,p.y+headerH+sectionH),ImVec2(p.x+actualW,p.y+headerH+sectionH),C(36,36,42,255),1.0f*scale);
 
+    // Draw the selection band at its interpolated position, including smooth wraparound.
+    float visualRow=fmodf(g_selectionVisual,12.0f);
+    if(visualRow<0.0f) visualRow+=12.0f;
+    const float highlightY=rowsY+visualRow*rowH;
+    dl->AddRectFilledMultiColor(ImVec2(p.x,highlightY),ImVec2(p.x+actualW,highlightY+rowH),
+        C(67,0,153,255),C(83,0,174,255),C(42,0,103,255),C(56,0,130,255));
+    dl->AddRectFilled(ImVec2(p.x+actualW-3.0f*scale,highlightY),ImVec2(p.x+actualW,highlightY+rowH),C(153,57,255,255));
+
     for(int i=0;i<12;i++) {
         const float ry=rowsY+i*rowH;
         const bool selected=(i==g_sel);
-        if(selected) {
-            dl->AddRectFilledMultiColor(ImVec2(p.x,ry),ImVec2(p.x+actualW,ry+rowH),
-                C(67,0,153,255),C(83,0,174,255),C(42,0,103,255),C(56,0,130,255));
-            dl->AddRectFilled(ImVec2(p.x+actualW-3.0f*scale,ry),ImVec2(p.x+actualW,ry+rowH),C(153,57,255,255));
-        }
         dl->AddText(ImVec2(p.x+14.0f*scale,ry+(rowH-13.0f*scale)*0.5f),
             selected?C(255,255,255,255):C(221,221,225,255),kVisualCategories[i]);
         if(!selected)
@@ -622,6 +628,8 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t,bool touchActive,uint16_t touchX
         if((buttons&combo)==combo && (prev&combo)!=combo) {
             g_open=true;
             g_sel=3;
+            g_selectionVisual=3.0f;
+            g_selectionTarget=3;
             g_circleTracking=false;
             g_circleLongFired=false;
             g_dragTouching=false;
@@ -725,6 +733,15 @@ ImDrawData* Frame(uint32_t w,uint32_t h) {
     io.DisplaySize=ImVec2((float)w,(float)h); io.DeltaTime=1.0f/60.0f;
     io.Fonts->SetTexID((ImTextureID)(intptr_t)OvGnm::FontTexture());
     const float target=g_open?1.0f:0.0f;
+    // Move one row at a time; wrap across the adjacent edge instead of jumping.
+    if(g_sel!=g_selectionTarget) {
+        if(g_selectionTarget==11 && g_sel==0) g_selectionVisual+=12.0f;
+        else if(g_selectionTarget==0 && g_sel==11) g_selectionVisual-=12.0f;
+        g_selectionTarget=g_sel;
+    }
+    const float selectionStep=1.0f-expf(-io.DeltaTime*18.0f);
+    g_selectionVisual+=((float)g_selectionTarget-g_selectionVisual)*selectionStep;
+    if(fabsf((float)g_selectionTarget-g_selectionVisual)<0.002f) g_selectionVisual=(float)g_selectionTarget;
     const float speed=io.DeltaTime*9.0f;
     const float toggleStep=1.0f-expf(-io.DeltaTime*15.0f);
     const float subTarget=g_submenu>=0?1.0f:0.0f;
