@@ -75,7 +75,7 @@ jobs:
           sha256sum build/Solace.sprx
           file build/Solace.sprx
 
-      - name: Upload HAVIK SPRX
+      - name: Upload SOLACE SPRX
         uses: actions/upload-artifact@v6
         with:
           name: SOLACE-SPRX
