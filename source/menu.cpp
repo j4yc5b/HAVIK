@@ -421,11 +421,13 @@ static void DrawSubmenu(ImDrawList* dl, const ImVec2& menuPos, float menuW,
     const int alpha=(int)(255.0f*a);
     const float x=menuPos.x, y=menuPos.y;
     const float headerH=58.0f*scale, footerH=30.0f*scale;
+    const float mainRowH=(menuH-(58.0f+34.0f+14.0f+30.0f)*scale)/12.0f;
+    const float buttonH=mainRowH-2.0f*scale;
     const float listTop=y+headerH+8.0f*scale;
     const float listBottom=y+menuH-footerH-8.0f*scale;
-    const float rowH=(listBottom-listTop)/(float)kSubItemCount;
+    const float groupH=mainRowH*(float)kSubItemCount;
+    const float firstY=listTop+fmaxf(0.0f,(listBottom-listTop-groupH)*0.5f);
 
-    // Keep the panel fixed; only the menu contents crossfade.
     dl->AddRectFilled(ImVec2(x,y),ImVec2(x+menuW,y+menuH),C(7,8,10,(int)(246*a)),8.0f*scale);
     dl->AddRect(ImVec2(x,y),ImVec2(x+menuW,y+menuH),C(76,78,84,(int)(175*a)),8.0f*scale,0,1.0f*scale);
     dl->AddRectFilled(ImVec2(x+1.0f*scale,y+1.0f*scale),
@@ -439,35 +441,39 @@ static void DrawSubmenu(ImDrawList* dl, const ImVec2& menuPos, float menuW,
     dl->AddLine(ImVec2(x+10.0f*scale,y+headerH),ImVec2(x+menuW-10.0f*scale,y+headerH),
         C(72,74,80,(int)(145*a)),1.0f*scale);
 
-    const float selectedY=listTop+g_subSelectionVisual*rowH;
-    dl->AddRectFilled(ImVec2(x+8.0f*scale,selectedY+1.0f*scale),
-        ImVec2(x+menuW-8.0f*scale,selectedY+rowH-1.0f*scale),C(245,245,247,alpha),4.0f*scale);
-
+    // Match main-menu button height and pitch; keep the animated highlight inside the six rows.
+    dl->PushClipRect(ImVec2(x+6.0f*scale,listTop),ImVec2(x+menuW-6.0f*scale,listBottom),true);
     for(int i=0;i<kSubItemCount;i++) {
-        const float ry=listTop+i*rowH;
+        const float ry=firstY+i*mainRowH;
+        const float by=ry+scale;
         const bool selected=(i==g_subSel);
+        const ImVec2 rowA(x+8.0f*scale,by), rowB(x+menuW-8.0f*scale,by+buttonH);
+        if(selected) dl->AddRectFilled(rowA,rowB,C(245,245,247,alpha),4.0f*scale);
+        else if((i&1)==0) dl->AddRectFilled(rowA,rowB,C(31,32,36,(int)(105*a)),4.0f*scale);
+
         const ImU32 text=selected?C(17,18,20,alpha):C(203,205,210,(int)(225*a));
-        DrawRailIcon(dl,(page+i)%13,ImVec2(x+25.0f*scale,ry+rowH*0.5f),15.0f*scale,
+        DrawRailIcon(dl,(page+i)%13,ImVec2(x+25.0f*scale,ry+mainRowH*0.5f),15.0f*scale,
             selected?C(28,29,32,alpha):C(157,160,167,(int)(210*a)));
-        dl->AddText(ImVec2(x+43.0f*scale,ry+(rowH-14.0f*scale)*0.5f),text,kSubLabels[i]);
+        dl->AddText(ImVec2(x+43.0f*scale,ry+(mainRowH-14.0f*scale)*0.5f),text,kSubLabels[i]);
         if(i==3 || i==5) {
             char value[12]; snprintf(value,sizeof(value),"%d%%",(int)(g_subSliderAnim[page][i]*100.0f));
             const ImVec2 ts=ImGui::CalcTextSize(value);
-            dl->AddText(ImVec2(x+menuW-ts.x-18.0f*scale,ry+(rowH-13.0f*scale)*0.5f),
+            dl->AddText(ImVec2(x+menuW-ts.x-18.0f*scale,ry+(mainRowH-13.0f*scale)*0.5f),
                 selected?C(35,36,39,alpha):C(181,184,191,(int)(220*a)),value);
-            const float barW=54.0f*scale, bx=x+menuW-barW-18.0f*scale, by=ry+rowH-8.0f*scale;
-            dl->AddRectFilled(ImVec2(bx,by),ImVec2(bx+barW,by+2.0f*scale),C(100,102,108,(int)(190*a)),1.0f*scale);
-            dl->AddRectFilled(ImVec2(bx,by),ImVec2(bx+barW*g_subSliderAnim[page][i],by+2.0f*scale),
+            const float barW=54.0f*scale, bx=x+menuW-barW-18.0f*scale, sliderY=by+buttonH-5.0f*scale;
+            dl->AddRectFilled(ImVec2(bx,sliderY),ImVec2(bx+barW,sliderY+2.0f*scale),C(100,102,108,(int)(190*a)),1.0f*scale);
+            dl->AddRectFilled(ImVec2(bx,sliderY),ImVec2(bx+barW*g_subSliderAnim[page][i],sliderY+2.0f*scale),
                 C(35,36,39,alpha),1.0f*scale);
         } else {
-            const float box=13.0f*scale, bx=x+menuW-29.0f*scale, by=ry+(rowH-box)*0.5f;
-            dl->AddRect(ImVec2(bx,by),ImVec2(bx+box,by+box),
+            const float box=13.0f*scale, bx=x+menuW-29.0f*scale, boxY=ry+(mainRowH-box)*0.5f;
+            dl->AddRect(ImVec2(bx,boxY),ImVec2(bx+box,boxY+box),
                 selected?C(50,51,54,alpha):C(130,133,140,(int)(210*a)),2.0f*scale,0,1.0f*scale);
             if(g_subToggleAnim[page][i]>0.5f)
-                dl->AddRectFilled(ImVec2(bx+3.0f*scale,by+3.0f*scale),
-                    ImVec2(bx+box-3.0f*scale,by+box-3.0f*scale),selected?C(30,31,34,alpha):C(205,207,212,(int)(230*a)),1.0f*scale);
+                dl->AddRectFilled(ImVec2(bx+3.0f*scale,boxY+3.0f*scale),
+                    ImVec2(bx+box-3.0f*scale,boxY+box-3.0f*scale),selected?C(30,31,34,alpha):C(205,207,212,(int)(230*a)),1.0f*scale);
         }
     }
+    dl->PopClipRect();
     dl->AddRectFilled(ImVec2(x,y+menuH-footerH),ImVec2(x+menuW,y+menuH),C(9,10,12,(int)(245*a)));
     dl->AddLine(ImVec2(x+9.0f*scale,y+menuH-footerH),ImVec2(x+menuW-9.0f*scale,y+menuH-footerH),
         C(72,74,80,(int)(150*a)),1.0f*scale);
