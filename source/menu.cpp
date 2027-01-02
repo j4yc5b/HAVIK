@@ -692,14 +692,12 @@ static void DrawSubmenu(ImDrawList* dl,const ImVec2& menuPos,float menuW,float m
     const float a=g_subAnim;
     const int alpha=(int)(255.0f*a);
     const float x=menuPos.x,y=menuPos.y;
-    const float headerH=42.0f*scale,footerH=30.0f*scale,helpH=58.0f*scale;
-    // Keep the submenu aligned to the full menu panel: list, help card and footer
-    // occupy the same vertical bounds as the root menu instead of stopping halfway.
+    const float headerH=42.0f*scale,footerH=30.0f*scale;
+    // Use the full submenu area; omit the extra controller-instructions card.
     const float panelH=menuH;
     const float footerY=y+panelH-footerH;
-    const float helpY=footerY-helpH-7.0f*scale;
     const float listTop=y+headerH+3.0f*scale;
-    const float listBottom=helpY-7.0f*scale;
+    const float listBottom=footerY-7.0f*scale;
     const float rowH=(listBottom-listTop)/12.0f;
     const float viewportRows=(listBottom-listTop)/rowH;
     const float maxScroll=fmaxf(0.0f,(float)count-viewportRows);
@@ -745,14 +743,6 @@ static void DrawSubmenu(ImDrawList* dl,const ImVec2& menuPos,float menuW,float m
     }
     dl->PopClipRect();
     DrawReferenceFooter(dl,x,footerY,menuW,footerH,g_levelSel[depth],count,alpha);
-    dl->AddRectFilled(ImVec2(x,helpY),ImVec2(x+menuW,helpY+helpH),C(8,8,9,(int)(248*a)),8.0f*scale);
-    dl->AddRect(ImVec2(x,helpY),ImVec2(x+menuW,helpY+helpH),C(45,47,51,(int)(165*a)),8.0f*scale,0,1.0f*scale);
-    DrawReferenceParticles(dl,x+3,helpY+3,menuW-6,helpH-6,alpha);
-    const MenuItem* selectedItem=CurrentMenuItem();
-    const char* line1=(selectedItem&&selectedItem->type==MENU_SLIDER)?"LEFT / RIGHT  -  ADJUST VALUE":
-        (selectedItem&&selectedItem->type==MENU_BRANCH)?"X  -  OPEN SUBMENU":"X  -  SELECT / TOGGLE";
-    dl->AddText(ImGui::GetFont(),13.0f*scale,ImVec2(x+13.0f*scale,helpY+9.0f*scale),C(203,205,210,alpha),line1);
-    dl->AddText(ImGui::GetFont(),12.0f*scale,ImVec2(x+13.0f*scale,helpY+31.0f*scale),C(203,205,210,alpha),"CIRCLE  -  BACK     HOLD CIRCLE  -  CLOSE");
 }
 static void DrawMenu(uint32_t w,uint32_t h) {
     const float baseW=400.0f,baseH=520.0f;
