@@ -591,7 +591,7 @@ static void DrawMenu(uint32_t w,uint32_t h) {
 
     ImGui::SetNextWindowPos(ImVec2(x,y),ImGuiCond_Always);
     ImGui::SetNextWindowSize(ImVec2(mw,mh),ImGuiCond_Always);
-    ImGui::PushStyleVar(ImGuiStyleVar_Alpha,eased);
+    ImGui::PushStyleVar(ImGuiStyleVar_Alpha,1.0f);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,ImVec2(0,0));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding,9.0f*scale);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize,1.0f*scale);
@@ -637,6 +637,16 @@ static void DrawMenu(uint32_t w,uint32_t h) {
     DrawReferenceFooter(dl,p.x,p.y+mh-footerH,mw,footerH,g_sel,12,rootAlpha);
     if(g_submenuDraw>=0) DrawSubmenu(dl,p,mw,mh,scale);
     if(g_dragMode) dl->AddText(ImVec2(p.x+mw-48.0f*scale,p.y+16.0f*scale),C(210,212,216,235),"MOVE");
+
+    // Apply one uniform opacity to every menu vertex, including custom draw-list
+    // graphics and the window background. Toasts are drawn separately afterward.
+    const float menuOpacity=(g_openAnim*g_openAnim*(3.0f-2.0f*g_openAnim));
+    for(int vertex=0;vertex<dl->VtxBuffer.Size;vertex++) {
+        ImDrawVert& v=dl->VtxBuffer[vertex];
+        const int vertexAlpha=(int)((float)((v.col>>IM_COL32_A_SHIFT)&0xFF)*menuOpacity);
+        v.col=(v.col&~IM_COL32_A_MASK)|((ImU32)vertexAlpha<<IM_COL32_A_SHIFT);
+    }
+
     ImGui::End();
     ImGui::PopStyleColor();
     ImGui::PopStyleVar(4);
@@ -904,7 +914,7 @@ ImDrawData* Frame(uint32_t w,uint32_t h) {
     if(g_selectionVisual<0.0f) g_selectionVisual=0.0f;
     if(g_selectionVisual>11.0f) g_selectionVisual=11.0f;
     if(fabsf(selectionGoal-g_selectionVisual)<0.002f) g_selectionVisual=selectionGoal;
-    const float closeSpeed=14.0f; // Faster close, while keeping a smooth fade-out.
+    const float closeSpeed=4.5f; // Smooth full-opacity fade-out, roughly one second.
     const float speed=io.DeltaTime*(target<g_openAnim?closeSpeed:6.0f);
     const float toggleStep=1.0f-expf(-io.DeltaTime*15.0f);
     const float subTarget=g_submenu>=0?1.0f:0.0f;
@@ -926,7 +936,10 @@ ImDrawData* Frame(uint32_t w,uint32_t h) {
     g_toastDuration=g_selectors[PAGE_SETTINGS][5]==0?2.0f:g_selectors[PAGE_SETTINGS][5]==1?3.2f:5.0f;
     g_pageAnim+=(1.0f-g_pageAnim)*(g_values[PAGE_SETTINGS][10]?1.0f:(1.0f-expf(-io.DeltaTime*8.0f)));
     for(int p=0;p<PAGE_COUNT;p++) for(int i=0;i<12;i++) { const float goal=g_values[p][i]?1.0f:0.0f; g_toggleAnim[p][i]+=(goal-g_toggleAnim[p][i])*toggleStep; if(fabsf(goal-g_toggleAnim[p][i])<0.002f) g_toggleAnim[p][i]=goal; }
-    g_openAnim+=(target-g_openAnim)*(g_values[PAGE_SETTINGS][10]?1.0f:((speed>1.0f)?1.0f:speed));
+    // Closing always fades fully; the reduce-motion setting only affects opening.
+    const float openAnimStep=(target<g_openAnim)?((speed>1.0f)?1.0f:speed):
+        (g_values[PAGE_SETTINGS][10]?1.0f:((speed>1.0f)?1.0f:speed));
+    g_openAnim+=(target-g_openAnim)*openAnimStep;
     ImGui::NewFrame();
     if(g_openAnim>0.01f) DrawMenu(w,h);
     DrawToast(w);
