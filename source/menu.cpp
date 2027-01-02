@@ -290,6 +290,28 @@ static void LockToast() { while (__sync_lock_test_and_set(&g_toastLock, 1)) {} }
 static void UnlockToast() { __sync_lock_release(&g_toastLock); }
 
 static ImU32 C(int r,int g,int b,int a) { return IM_COL32(r,g,b,a); }
+static void DrawControllerGlyph(ImDrawList* dl,int type,ImVec2 p,float size,float alpha=1.0f) {
+    const int a=(int)(255.0f*alpha);
+    if(type==0) {
+        dl->AddCircleFilled(p,size*0.5f,C(18,19,22,a),32);
+        dl->AddCircle(p,size*0.5f,C(63,65,70,a),32,1.0f);
+        const float r=size*0.19f;
+        dl->AddRect(ImVec2(p.x-r,p.y-r),ImVec2(p.x+r,p.y+r),C(232,92,160,a),0,0,2.4f);
+    } else if(type==1) {
+        dl->AddCircleFilled(p,size*0.5f,C(20,21,24,a),32);
+        dl->AddCircle(p,size*0.5f,C(70,72,78,a),32,1.0f);
+        const char* label="R3"; const ImVec2 ts=ImGui::CalcTextSize(label);
+        dl->AddText(ImVec2(p.x-ts.x*0.5f,p.y-ts.y*0.5f),C(247,248,250,a),label);
+    } else {
+        const ImVec2 pts[6]={{p.x-size*.43f,p.y-size*.12f},{p.x-size*.30f,p.y-size*.37f},
+            {p.x+size*.27f,p.y-size*.37f},{p.x+size*.43f,p.y-size*.13f},
+            {p.x+size*.38f,p.y+size*.28f},{p.x-size*.35f,p.y+size*.28f}};
+        dl->AddConvexPolyFilled(pts,6,C(48,50,55,a));
+        dl->AddPolyline(pts,6,C(105,108,115,a),true,1.0f);
+        const char* label="R1"; const ImVec2 ts=ImGui::CalcTextSize(label);
+        dl->AddText(ImVec2(p.x-ts.x*0.5f,p.y-ts.y*0.5f),C(239,241,244,a),label);
+    }
+}
 static void DrawRailIcon(ImDrawList* dl,int icon,ImVec2 center,float size,ImU32 color) {
     if(icon<0 || icon>=13) return;
     const float cell=size/16.0f, left=center.x-size*0.5f, top=center.y-size*0.5f;
@@ -501,9 +523,8 @@ static void DrawMenu(uint32_t w,uint32_t h) {
     const float searchY=p.y+headerH+3.0f*scale;
     dl->AddRectFilled(ImVec2(p.x+9.0f*scale,searchY),ImVec2(p.x+actualW-9.0f*scale,searchY+searchH-3.0f*scale),
         C(22,23,27,(int)(235*(1.0f-g_subAnim))),4.0f*scale);
-    dl->AddCircle(ImVec2(p.x+22.0f*scale,searchY+13.0f*scale),4.0f*scale,C(140,143,150,rootAlpha),12,1.0f*scale);
-    dl->AddLine(ImVec2(p.x+25.0f*scale,searchY+16.0f*scale),ImVec2(p.x+29.0f*scale,searchY+20.0f*scale),C(140,143,150,rootAlpha),1.2f*scale);
-    dl->AddText(ImVec2(p.x+37.0f*scale,searchY+7.0f*scale),C(139,142,149,rootAlpha),"Search...");
+    DrawControllerGlyph(dl,0,ImVec2(p.x+22.0f*scale,searchY+(searchH-3.0f*scale)*0.5f),22.0f*scale,1.0f-g_subAnim);
+    dl->AddText(ImVec2(p.x+39.0f*scale,searchY+7.0f*scale),C(139,142,149,rootAlpha),"Search...");
 
     const float selectedY=listTop+g_selectionVisual*rowH;
     dl->AddRectFilled(ImVec2(p.x+8.0f*scale,selectedY+1.0f*scale),
@@ -521,8 +542,11 @@ static void DrawMenu(uint32_t w,uint32_t h) {
     dl->AddRectFilled(ImVec2(p.x,p.y+actualH-footerH),ImVec2(p.x+actualW,p.y+actualH),C(9,10,12,245));
     dl->AddLine(ImVec2(p.x+9.0f*scale,p.y+actualH-footerH),ImVec2(p.x+actualW-9.0f*scale,p.y+actualH-footerH),
         C(65,67,73,150),1.0f*scale);
-    dl->AddText(ImVec2(p.x+13.0f*scale,p.y+actualH-footerH+9.0f*scale),
-        C(168,170,176,rootAlpha),"D-PAD  Navigate       X  Open");
+    DrawControllerGlyph(dl,1,ImVec2(p.x+24.0f*scale,p.y+actualH-footerH+15.0f*scale),19.0f*scale,1.0f);
+    dl->AddText(ImVec2(p.x+39.0f*scale,p.y+actualH-footerH+9.0f*scale),C(168,170,176,rootAlpha),"+");
+    DrawControllerGlyph(dl,2,ImVec2(p.x+57.0f*scale,p.y+actualH-footerH+15.0f*scale),22.0f*scale,1.0f);
+    dl->AddText(ImVec2(p.x+75.0f*scale,p.y+actualH-footerH+9.0f*scale),C(168,170,176,rootAlpha),"OPEN HAVIK");
+    dl->AddText(ImVec2(p.x+actualW-115.0f*scale,p.y+actualH-footerH+9.0f*scale),C(168,170,176,rootAlpha),"D-PAD  Navigate");
 
     if(g_submenuDraw>=0) DrawSubmenu(dl,p,actualW,actualH,scale);
     if(g_dragMode) dl->AddText(ImVec2(p.x+actualW-49.0f*scale,p.y+19.0f*scale),C(215,216,221,235),"MOVE");
