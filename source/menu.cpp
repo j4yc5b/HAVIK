@@ -427,7 +427,7 @@ static const char* kVisualDescriptions[12] = {
     "Protection section overview.",
     "SCAPI section overview.",
     "Lua section overview.",
-    "HAVIK interface settings."
+    "SOLACE interface settings."
 };
 static void DrawSubmenu(ImDrawList* dl, const ImVec2& menuPos, float menuW,
                         float menuH, float scale) {
@@ -549,7 +549,7 @@ static void DrawMenu(uint32_t w,uint32_t h) {
     dl->AddRectFilled(ImVec2(p.x+1.0f*scale,p.y+headerH-8.0f*scale),
         ImVec2(p.x+actualW-1.0f*scale,p.y+headerH),C(13,14,17,252));
     dl->AddText(ImGui::GetFont(),21.0f*scale,ImVec2(p.x+16.0f*scale,p.y+17.0f*scale),
-        C(245,245,248,rootAlpha),"HAVIK");
+        C(245,245,248,rootAlpha),"SOLACE");
 
     // Search field is visible but deliberately not part of D-pad selection.
     const float searchY=p.y+headerH+3.0f*scale;
@@ -621,18 +621,19 @@ static void DrawToast(uint32_t w) {
     if(age<0.18f) a=age/0.18f;
     else if(age>duration-0.55f) a=(duration-age)/0.55f;
     if(a<0) a=0; if(a>1) a=1;
-    const float width=300.0f, height=66.0f;
-    const float x=28.0f-(1.0f-a)*24.0f, y=28.0f;
+    const float width=300.0f, height=62.0f;
+    const float x=28.0f-(1.0f-a)*18.0f, y=28.0f;
     ImDrawList* dl=ImGui::GetForegroundDrawList();
-    const int alpha=(int)(245*a);
-    dl->AddRectFilled(ImVec2(x,y),ImVec2(x+width,y+height),C(20,13,31,alpha),8.0f);
-    dl->AddRect(ImVec2(x,y),ImVec2(x+width,y+height),C(166,73,226,alpha),8.0f);
-    dl->AddRectFilled(ImVec2(x,y),ImVec2(x+4,y+height),C(194,96,255,alpha),3.0f);
-    dl->AddText(ImVec2(x+15,y+9),C(222,178,255,alpha),"HAVIK  /  NOTIFICATION");
-    char toastFit[128]; FitLabel(toastFit,sizeof(toastFit),msg,width-30.0f);
-    dl->AddText(ImVec2(x+15,y+31),C(245,240,250,alpha),toastFit);
-    dl->AddRectFilled(ImVec2(x+9,y+height-5),ImVec2(x+width-9,y+height-3),C(72,52,88,alpha),1.0f);
-    dl->AddRectFilled(ImVec2(x+9,y+height-5),ImVec2(x+9+(width-18)*(1.0f-age/duration),y+height-3),Accent(alpha),1.0f);
+    const int alpha=(int)(244*a);
+    // Match SOLACE's restrained charcoal, white and muted-violet menu palette.
+    dl->AddRectFilled(ImVec2(x,y),ImVec2(x+width,y+height),C(10,11,13,alpha),7.0f);
+    dl->AddRect(ImVec2(x,y),ImVec2(x+width,y+height),C(83,86,92,(int)(185*a)),7.0f,0,1.0f);
+    dl->AddRectFilled(ImVec2(x,y+8.0f),ImVec2(x+2.0f,y+height-8.0f),Accent((int)(210*a)),1.0f);
+    dl->AddText(ImVec2(x+14,y+8),C(245,246,248,alpha),"SOLACE");
+    char toastFit[128]; FitLabel(toastFit,sizeof(toastFit),msg,width-28.0f);
+    dl->AddText(ImVec2(x+14,y+31),C(202,205,211,alpha),toastFit);
+    dl->AddRectFilled(ImVec2(x+10,y+height-4),ImVec2(x+width-10,y+height-2),C(57,60,66,(int)(190*a)),1.0f);
+    dl->AddRectFilled(ImVec2(x+10,y+height-4),ImVec2(x+10+(width-20)*(1.0f-age/duration),y+height-2),Accent((int)(220*a)),1.0f);
 }
 static void ResetSetting(int page,int item) {
     if(page<0||page>=PAGE_COUNT||item<0||item>=12) return;
