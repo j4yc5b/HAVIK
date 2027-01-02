@@ -395,7 +395,9 @@ static void DrawSubmenu(ImDrawList* dl, const ImVec2& menuPos, float menuW,
     if(g_submenuDraw<0 || g_submenuDraw>=12 || g_subAnim<=0.005f) return;
     const int page=g_submenuDraw;
     const int alpha=(int)(232.0f*g_subAnim);
-    const float px=menuPos.x, py=menuPos.y;
+    const float px=menuPos.x;
+    // Slide the category panel upward from beneath the root menu; reverse on Back.
+    const float py=menuPos.y + menuH*(1.0f-g_subAnim);
     const float headerH=54.0f*scale, footerH=36.0f*scale;
     const float footerY=py+menuH-footerH;
     const float sidebarW=190.0f*scale;
