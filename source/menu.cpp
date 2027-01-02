@@ -762,6 +762,13 @@ static void DrawToast(uint32_t w) {
         return;
     }
 
+    const float stackHeight=count*height+(count-1)*gap;
+    const float stackTop=((float)g_screenH-stackHeight)*0.5f;
+    const float menuCenterX=g_menuX+200.0f;
+    // Place the toast stack opposite the menu; a centered/default menu uses the left side.
+    const bool menuOnRight=(menuCenterX>(float)g_screenW*0.5f+24.0f);
+    const float stackX=menuOnRight?26.0f:fmaxf(26.0f,(float)g_screenW-width-26.0f);
+
     for(int i=0;i<count;i++) {
         if(!messages[i][0] || !times[i]) continue;
         const float age=(float)(now-times[i])/1000000.0f;
@@ -774,8 +781,8 @@ static void DrawToast(uint32_t w) {
             if(forcedAlpha<a) a=forcedAlpha;
         }
         if(a<0) a=0; if(a>1) a=1;
-        const float x=26.0f-(1.0f-a)*18.0f;
-        const float y=26.0f+i*(height+gap);
+        const float x=stackX+(menuOnRight?-1.0f:1.0f)*(1.0f-a)*18.0f;
+        const float y=stackTop+i*(height+gap);
         ImDrawList* dl=ImGui::GetForegroundDrawList();
         const int alpha=(int)(246*a);
         dl->AddRectFilled(ImVec2(x,y),ImVec2(x+width,y+height),C(13,14,16,alpha),8.0f);
