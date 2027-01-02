@@ -404,10 +404,10 @@ static void DrawSubmenu(ImDrawList* dl, const ImVec2& menuPos, float menuW,
     const float rowH=(footerY-rowsY)/(float)kSubItemCount;
 
     // Match the main menu's panel, violet header, section strip and footer.
-    dl->AddRectFilled(ImVec2(px,py),ImVec2(px+menuW,py+menuH),C(5,5,7,alpha));
-    dl->AddRectFilledMultiColor(ImVec2(px,py),ImVec2(px+menuW,py+headerH),
+    dl->AddRectFilled(ImVec2(px,py),ImVec2(px+menuW,py+menuH),C(5,5,7,alpha),9.0f*scale);
+    dl->AddRectFilledMultiColor(ImVec2(px+2.0f*scale,py+2.0f*scale),ImVec2(px+menuW-2.0f*scale,py+headerH),
         C(54,0,230,alpha),C(112,0,245,alpha),C(67,0,220,alpha),C(42,0,190,alpha));
-    dl->AddRectFilled(ImVec2(px,py+headerH),ImVec2(px+menuW,py+menuH),C(7,7,9,alpha));
+    dl->AddRectFilled(ImVec2(px+2.0f*scale,py+headerH),ImVec2(px+menuW-2.0f*scale,py+menuH-2.0f*scale),C(7,7,9,alpha));
 
     const char* brand="HAVIK";
     const float logoSize=29.0f*scale;
@@ -482,7 +482,7 @@ static void DrawSubmenu(ImDrawList* dl, const ImVec2& menuPos, float menuW,
     dl->AddText(ImVec2(px+7.0f*scale,footerY+13.0f*scale),
         C(230,230,235,alpha),hint);
     dl->AddRect(ImVec2(px,py),ImVec2(px+menuW,py+menuH),C(66,35,117,alpha),
-        1.0f*scale,0,1.0f*scale);
+        9.0f*scale,0,1.0f*scale);
 }
 static void DrawMenu(uint32_t w,uint32_t h) {
     const float fitW=(float)w*0.90f/384.0f;
@@ -511,7 +511,7 @@ static void DrawMenu(uint32_t w,uint32_t h) {
     ImGui::SetNextWindowSize(ImVec2(actualW,actualH),ImGuiCond_Always);
     ImGui::PushStyleVar(ImGuiStyleVar_Alpha,eased);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,ImVec2(0,0));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding,1.5f*scale);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding,9.0f*scale);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize,1.0f*scale);
     ImGui::PushStyleColor(ImGuiCol_WindowBg,ImVec4(0.012f,0.012f,0.016f,1.0f));
     ImGui::Begin("##HAVIK_CLASSIC_MENU",nullptr,ImGuiWindowFlags_NoTitleBar|ImGuiWindowFlags_NoResize|
@@ -527,10 +527,10 @@ static void DrawMenu(uint32_t w,uint32_t h) {
     const float rowsY=p.y+headerH+sectionH;
     const float rowH=(footerY-rowsY)/12.0f;
 
-    dl->AddRectFilled(p,ImVec2(p.x+actualW,p.y+actualH),C(5,5,7,255));
-    dl->AddRectFilledMultiColor(p,ImVec2(p.x+actualW,p.y+headerH),
+    dl->AddRectFilled(p,ImVec2(p.x+actualW,p.y+actualH),C(5,5,7,255),9.0f*scale);
+    dl->AddRectFilledMultiColor(ImVec2(p.x+2.0f*scale,p.y+2.0f*scale),ImVec2(p.x+actualW-2.0f*scale,p.y+headerH),
         C(54,0,230,255),C(112,0,245,255),C(67,0,220,255),C(42,0,190,255));
-    dl->AddRectFilled(ImVec2(p.x,p.y+headerH),ImVec2(p.x+actualW,p.y+actualH),C(7,7,9,255));
+    dl->AddRectFilled(ImVec2(p.x+2.0f*scale,p.y+headerH),ImVec2(p.x+actualW-2.0f*scale,p.y+actualH-2.0f*scale),C(7,7,9,255));
 
     const char* brand="HAVIK";
     const float logoSize=29.0f*scale;
@@ -586,7 +586,7 @@ static void DrawMenu(uint32_t w,uint32_t h) {
                     ImVec2(p.x+actualW-5.0f*scale,p.y+23.0f*scale),C(220,205,255,230),2.0f*scale,0,1.0f*scale);
         dl->AddText(ImVec2(p.x+actualW-43.0f*scale,p.y+8.0f*scale),C(255,255,255,255),"MOVE");
     }
-    dl->AddRect(p,ImVec2(p.x+actualW,p.y+actualH),C(66,35,117,245),1.0f*scale,0,1.0f*scale);
+    dl->AddRect(p,ImVec2(p.x+actualW,p.y+actualH),C(66,35,117,245),9.0f*scale,0,1.0f*scale);
     DrawSubmenu(dl,p,actualW,actualH,scale);
 
     ImGui::End();
