@@ -731,25 +731,26 @@ static void DrawToast(uint32_t w) {
         return;
     }
     float a=1.0f;
-    if(age<0.18f) a=age/0.18f;
-    else if(age>duration-0.55f) a=(duration-age)/0.55f;
+    if(age<0.16f) a=age/0.16f;
+    else if(age>duration-0.45f) a=(duration-age)/0.45f;
     if(a<0) a=0; if(a>1) a=1;
-    const float width=322.0f, height=68.0f;
-    const float x=26.0f-(1.0f-a)*18.0f, y=26.0f;
+
+    // Compact toast styled as a miniature Solace menu header.
+    const float width=286.0f, height=58.0f;
+    const float x=24.0f-(1.0f-a)*14.0f, y=24.0f;
     ImDrawList* dl=ImGui::GetForegroundDrawList();
-    const int alpha=(int)(246*a);
-    dl->AddRectFilled(ImVec2(x,y),ImVec2(x+width,y+height),C(13,14,16,alpha),8.0f);
-    dl->AddRect(ImVec2(x,y),ImVec2(x+width,y+height),C(91,94,100,(int)(205*a)),8.0f,0,1.0f);
-    dl->AddRectFilled(ImVec2(x+1,y+1),ImVec2(x+width-1,y+3),C(174,177,183,(int)(230*a)),7.0f);
-    dl->AddRectFilled(ImVec2(x+12,y+17),ImVec2(x+46,y+51),C(34,36,40,(int)(245*a)),6.0f);
-    dl->AddRect(ImVec2(x+12,y+17),ImVec2(x+46,y+51),C(105,108,114,(int)(210*a)),6.0f,0,1.0f);
-    const ImVec2 mark=ImGui::CalcTextSize("S");
-    dl->AddText(ImVec2(x+29.0f-mark.x*0.5f,y+25.0f),C(245,246,248,alpha),"S");
-    dl->AddText(ImVec2(x+58,y+12),C(245,246,248,alpha),"Solace");
-    char toastFit[128]; FitLabel(toastFit,sizeof(toastFit),msg,width-76.0f);
-    dl->AddText(ImVec2(x+58,y+35),C(205,208,213,alpha),toastFit);
-    dl->AddRectFilled(ImVec2(x+12,y+height-5),ImVec2(x+width-12,y+height-3),C(61,64,70,(int)(205*a)),1.0f);
-    dl->AddRectFilled(ImVec2(x+12,y+height-5),ImVec2(x+12+(width-24)*(1.0f-age/duration),y+height-3),C(190,193,199,(int)(235*a)),1.0f);
+    const int alpha=(int)(250*a);
+    dl->AddRectFilled(ImVec2(x,y),ImVec2(x+width,y+height),C(8,8,9,alpha),8.0f);
+    dl->AddRect(ImVec2(x,y),ImVec2(x+width,y+height),C(45,47,51,(int)(220*a)),8.0f,0,1.0f);
+    dl->AddRectFilled(ImVec2(x+1,y+1),ImVec2(x+width-1,y+2),C(174,177,183,(int)(210*a)),7.0f);
+    dl->AddRectFilled(ImVec2(x+7,y+7),ImVec2(x+30,y+50),C(12,13,15,(int)(235*a)),5.0f);
+    DrawSolaceLogo(dl,ImVec2(x+10,y+12),ImVec2(x+27,y+45),alpha);
+    dl->AddText(ImGui::GetFont(),13.0f,ImVec2(x+39,y+9),C(239,240,242,alpha),"Solace");
+    char toastFit[128]; FitLabel(toastFit,sizeof(toastFit),msg,width-51.0f);
+    dl->AddText(ImGui::GetFont(),12.0f,ImVec2(x+39,y+29),C(194,196,201,alpha),toastFit);
+    dl->AddRectFilled(ImVec2(x+10,y+height-4),ImVec2(x+width-10,y+height-2),C(45,47,51,(int)(205*a)),1.0f);
+    const float progress=1.0f-age/duration;
+    dl->AddRectFilled(ImVec2(x+10,y+height-4),ImVec2(x+10+(width-20)*progress,y+height-2),C(190,193,199,(int)(235*a)),1.0f);
 }
 static void ResetSetting(int page,int item) {
     if(page<0||page>=PAGE_COUNT||item<0||item>=12) return;
