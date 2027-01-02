@@ -388,7 +388,10 @@ static const char* kVisualDescriptions[12] = {
     "Miscellaneous menu section.",
     "Protection section overview.",
     "SCAPI section overview.",
-    "Lua section overvstatic void DrawSubmenu(ImDrawList* dl, const ImVec2& menuPos, float menuW,
+    "Lua section overview.",
+    "HAVIK interface settings."
+};
+static void DrawSubmenu(ImDrawList* dl, const ImVec2& menuPos, float menuW,
                         float menuH, float scale) {
     if(g_submenuDraw<0 || g_submenuDraw>=12 || g_subAnim<=0.005f) return;
     const int page=g_submenuDraw;
@@ -450,7 +453,6 @@ static const char* kVisualDescriptions[12] = {
         C(175,177,183,alpha),"X  Select                         CIRCLE  Back");
 }
 static void DrawMenu(uint32_t w,uint32_t h) {
-    // Single-column layout with large rows and tightly controlled spacing.
     const float baseW=440.0f, baseH=520.0f;
     const float fitW=(float)w*0.90f/baseW, fitH=(float)h*0.90f/baseH;
     float scale=fminf(1.0f,fminf(fitW,fitH));
@@ -486,7 +488,6 @@ static void DrawMenu(uint32_t w,uint32_t h) {
     const float rowH=(listBottom-listTop)/12.0f;
     const int rootAlpha=(int)(255.0f*(1.0f-g_subAnim));
 
-    // Stationary shell, no category rail or second content column.
     dl->AddRectFilled(p,ImVec2(p.x+actualW,p.y+actualH),C(7,8,10,247),8.0f*scale);
     dl->AddRect(ImVec2(p.x,p.y),ImVec2(p.x+actualW,p.y+actualH),C(74,76,82,180),8.0f*scale,0,1.0f*scale);
     dl->AddRectFilled(ImVec2(p.x+1.0f*scale,p.y+1.0f*scale),
@@ -496,7 +497,7 @@ static void DrawMenu(uint32_t w,uint32_t h) {
     dl->AddText(ImGui::GetFont(),21.0f*scale,ImVec2(p.x+16.0f*scale,p.y+17.0f*scale),
         C(245,245,248,rootAlpha),"HAVIK");
 
-    // Non-selectable search field; it does not occupy a D-pad list index.
+    // Search field is visible but deliberately not part of D-pad selection.
     const float searchY=p.y+headerH+3.0f*scale;
     dl->AddRectFilled(ImVec2(p.x+9.0f*scale,searchY),ImVec2(p.x+actualW-9.0f*scale,searchY+searchH-3.0f*scale),
         C(22,23,27,(int)(235*(1.0f-g_subAnim))),4.0f*scale);
@@ -528,9 +529,6 @@ static void DrawMenu(uint32_t w,uint32_t h) {
 
     ImGui::End();
     ImGui::PopStyleColor();
-    ImGui::PopStyleVar(4);
-}
-tyleColor();
     ImGui::PopStyleVar(4);
 }
 static void DrawToast(uint32_t w) {
