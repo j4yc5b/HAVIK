@@ -635,11 +635,19 @@ static const MenuItem* CurrentMenuItems() {
 static int CurrentMenuCount() {
     const int page=MenuPageForDisplay();
     if(page<0 || page>=12) return 0;
-    if(g_menuDepth<=1) return RootMenuCount(page);
-    const MenuItem* parent=RootMenuItems(page);
-    const int parentIndex=g_levelSel[1];
-    if(parentIndex<0 || parentIndex>=RootMenuCount(page)) return 0;
-    return parent[parentIndex].childCount;
+    int count=0;
+    if(g_menuDepth<=1) {
+        count=RootMenuCount(page);
+    } else {
+        const MenuItem* parent=RootMenuItems(page);
+        const int parentIndex=g_levelSel[1];
+        if(!parent || parentIndex<0 || parentIndex>=RootMenuCount(page)) return 0;
+        count=parent[parentIndex].childCount;
+    }
+    // Per-depth value/slider storage is fixed at 64 entries. Never let a
+    // malformed or unexpectedly large menu list index beyond those arrays.
+    if(count<0) return 0;
+    return count>64?64:count;
 }
 static const MenuItem* CurrentMenuItem() {
     const MenuItem* items=CurrentMenuItems();
@@ -705,8 +713,8 @@ static void DrawSubmenu(ImDrawList* dl,const ImVec2& menuPos,float menuW,float m
     dl->PushClipRect(ImVec2(x+5,listTop),ImVec2(x+menuW-5,listBottom),true);
     const float selectedY=listTop+(g_levelSelectionVisual[depth]-g_levelScroll[depth])*rowH;
     dl->AddRectFilled(ImVec2(x+6.0f*scale,selectedY+1.0f*scale),ImVec2(x+menuW-6.0f*scale,selectedY+rowH-2.0f*scale),C(246,247,248,alpha),5.0f*scale);
-    const int firstItem=(int)g_levelScroll[depth];
-    for(int i=firstItem;i<count;i++) {
+    const int firstItem=(int)fmaxf(0.0f,fminf((float)(count-1),g_levelScroll[depth]));
+    for(int i=firstItem;i<count && i<64;i++) {
         const float ry=listTop+(i-g_levelScroll[depth])*rowH;
         const bool selected=(i==g_levelSel[depth]);
         const ImU32 text=selected?C(22,23,25,alpha):C(194,196,201,(int)(225*a));
@@ -1160,6 +1168,8 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t,bool touchActive,uint16_t touchX
         const int count=CurrentMenuCount();
         const MenuItem* items=CurrentMenuItems();
         if(count>0 && items) {
+            if(g_levelSel[depth]<0 || g_levelSel[depth]>=count)
+                g_levelSel[depth]=0;
             if(nav&OV_BTN_DOWN) g_levelSel[depth]=(g_levelSel[depth]+1)%count;
             else if(nav&OV_BTN_UP) g_levelSel[depth]=(g_levelSel[depth]+count-1)%count;
             const MenuItem* selected=&items[g_levelSel[depth]];
