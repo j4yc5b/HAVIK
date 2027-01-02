@@ -569,11 +569,12 @@ static void DrawSubmenu(ImDrawList* dl,const ImVec2& menuPos,float menuW,float m
     const float a=g_subAnim;
     const int alpha=(int)(255.0f*a);
     const float x=menuPos.x,y=menuPos.y;
-    const float panelH=282.0f*scale;
     const float headerH=42.0f*scale,footerH=30.0f*scale;
-    const float rowH=32.0f*scale;
-    const float listTop=y+headerH+4.0f*scale;
+    // Keep every selectable row the same height as the main menu rows.
+    const float rowH=(menuH-headerH-footerH-6.0f*scale)/12.0f;
+    const float listTop=y+headerH+3.0f*scale;
     const float listBottom=listTop+kSubItemCount*rowH;
+    const float panelH=headerH+3.0f*scale+kSubItemCount*rowH+footerH;
     const float helpY=y+panelH+7.0f*scale,helpH=58.0f*scale;
 
     dl->AddRectFilled(ImVec2(x,y),ImVec2(x+menuW,y+panelH),C(8,8,9,(int)(250*a)),9.0f*scale);
@@ -664,9 +665,9 @@ static void DrawMenu(uint32_t w,uint32_t h) {
     ImDrawList* dl=ImGui::GetWindowDrawList();
     const ImVec2 p=ImGui::GetWindowPos();
     const float headerH=42.0f*scale,footerH=30.0f*scale;
+    const float rowH=(mh-headerH-footerH-6.0f*scale)/12.0f;
     const float listTop=p.y+headerH+3.0f*scale;
-    const float listBottom=p.y+mh-footerH-3.0f*scale;
-    const float rowH=(listBottom-listTop)/12.0f;
+    const float listBottom=listTop+12.0f*rowH;
     const int rootAlpha=(int)(255.0f*(1.0f-g_subRootAnim));
 
     dl->AddRectFilled(p,ImVec2(p.x+mw,p.y+mh),C(8,8,9,(int)(250.0f*(1.0f-g_subRootAnim))),9.0f*scale);
