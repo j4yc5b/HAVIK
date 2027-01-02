@@ -166,6 +166,8 @@ static bool g_searchKeyboard = false;
 static int g_keyboardSel = 0;
 static float g_pageAnim = 1.0f;
 static float g_subAnim = 0.0f;
+static float g_subRootAnim = 0.0f;
+static uint64_t g_subTransitionAt = 0;
 static float g_subSelectionVisual = 0.0f;
 static float g_viewScroll = 0.0f;
 static int g_configSlot = 0;
@@ -606,12 +608,12 @@ static void DrawMenu(uint32_t w,uint32_t h) {
     const float listTop=p.y+headerH+3.0f*scale;
     const float listBottom=p.y+mh-footerH-3.0f*scale;
     const float rowH=(listBottom-listTop)/12.0f;
-    const int rootAlpha=(int)(255.0f*(1.0f-g_subAnim));
+    const int rootAlpha=(int)(255.0f*(1.0f-g_subRootAnim));
 
-    dl->AddRectFilled(p,ImVec2(p.x+mw,p.y+mh),C(8,8,9,(int)(250.0f*(1.0f-g_subAnim))),9.0f*scale);
-    dl->AddRect(p,ImVec2(p.x+mw,p.y+mh),C(45,47,51,(int)(175.0f*(1.0f-g_subAnim))),9.0f*scale,0,1.0f*scale);
+    dl->AddRectFilled(p,ImVec2(p.x+mw,p.y+mh),C(8,8,9,(int)(250.0f*(1.0f-g_subRootAnim))),9.0f*scale);
+    dl->AddRect(p,ImVec2(p.x+mw,p.y+mh),C(45,47,51,(int)(175.0f*(1.0f-g_subRootAnim))),9.0f*scale,0,1.0f*scale);
     dl->AddRectFilled(ImVec2(p.x+1,p.y+1),ImVec2(p.x+mw-1,p.y+headerH),
-        C(12,13,15,(int)(250.0f*(1.0f-g_subAnim))),8.0f*scale);
+        C(12,13,15,(int)(250.0f*(1.0f-g_subRootAnim))),8.0f*scale);
     DrawReferenceParticles(dl,p.x+3,p.y+3,mw-6,mh-6,rootAlpha);
 
     DrawSolaceLogo(dl,ImVec2(p.x+11.0f*scale,p.y+7.0f*scale),
@@ -827,6 +829,7 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t,bool touchActive,uint16_t touchX
         if(!g_circleLongFired) {
             if(g_submenu>=0) {
                 g_submenu=-1;
+                g_subTransitionAt=sceKernelGetProcessTime();
                 OvLog("[HAVIK] submenu back (Circle tap)");
             } else {
                 g_open=false;
@@ -889,7 +892,8 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t,bool touchActive,uint16_t touchX
         else if(nav&OV_BTN_UP) g_sel=(g_sel+11)%12;
         if(pressed&OV_BTN_CROSS) {
             g_submenu=g_sel; g_submenuDraw=g_sel; g_subSel=0;
-            g_subSelectionVisual=0.0f; g_subAnim=0.0f;
+            g_subSelectionVisual=0.0f; g_subAnim=0.0f; g_subRootAnim=0.0f;
+            g_subTransitionAt=sceKernelGetProcessTime();
         }
     }
     return menuUsed;
@@ -917,8 +921,12 @@ ImDrawData* Frame(uint32_t w,uint32_t h) {
     const float closeSpeed=6.75f; // Smooth full-opacity fade-out, roughly one second.
     const float speed=io.DeltaTime*(target<g_openAnim?closeSpeed:6.0f);
     const float toggleStep=1.0f-expf(-io.DeltaTime*15.0f);
-    const float subTarget=g_submenu>=0?1.0f:0.0f;
+    const bool enteringSubmenu=g_submenu>=0;
+    const bool delayElapsed=(g_subTransitionAt==0 || sceKernelGetProcessTime()-g_subTransitionAt>=100000);
+    const float subTarget=(enteringSubmenu&&delayElapsed)?1.0f:0.0f;
+    const float rootTarget=(!enteringSubmenu&&delayElapsed)?0.0f:(enteringSubmenu?1.0f:g_subRootAnim);
     g_subAnim+=(subTarget-g_subAnim)*(1.0f-expf(-io.DeltaTime*7.0f));
+    g_subRootAnim+=(rootTarget-g_subRootAnim)*(1.0f-expf(-io.DeltaTime*7.0f));
     const float subSelStep=1.0f-expf(-io.DeltaTime*12.0f);
     if(g_subSel<0) g_subSel=0; if(g_subSel>=kSubItemCount) g_subSel=kSubItemCount-1;
     g_subSelectionVisual+=(float(g_subSel)-g_subSelectionVisual)*subSelStep;
