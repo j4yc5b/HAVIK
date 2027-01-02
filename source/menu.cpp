@@ -3,6 +3,11 @@
 #include "ov.h"
 #include "ov_pad.h"
 #include "menu_icons.h"
+#include "logo_asset.h"
+#define STBI_ONLY_PNG
+#define STBI_NO_STDIO
+#define STB_IMAGE_IMPLEMENTATION
+#include "stb_image.h"
 #include "../third_party/imgui/imgui.h"
 #include <orbis/libkernel.h>
 #include <string.h>
@@ -34,6 +39,52 @@ static bool g_values[PAGE_COUNT][12] = {};
 static float g_toggleAnim[PAGE_COUNT][12] = {};
 static float g_sliders[PAGE_COUNT][12] = {};
 static int g_selectors[PAGE_COUNT][12] = {};
+static void* g_solaceLogoTexture = nullptr;
+static bool g_solaceLogoAttempted = false;
+static bool DecodeLogoBase64(uint8_t* output, size_t capacity, size_t& written) {
+    static const char alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    int value = 0, bits = -8;
+    written = 0;
+    for (const char* p = kSolaceLogoPngBase64; *p; ++p) {
+        if (*p == '=') break;
+        const char* found = strchr(alphabet, *p);
+        if (!found) continue;
+        value = (value << 6) | (int)(found - alphabet);
+        bits += 6;
+        if (bits >= 0) {
+            if (written >= capacity) return false;
+            output[written++] = (uint8_t)((value >> bits) & 0xFF);
+            bits -= 8;
+        }
+    }
+    return written > 8;
+}
+static void EnsureSolaceLogoTexture() {
+    if (g_solaceLogoAttempted) return;
+    g_solaceLogoAttempted = true;
+    static uint8_t pngData[(sizeof(kSolaceLogoPngBase64) * 3) / 4 + 4];
+    size_t pngSize = 0;
+    if (!DecodeLogoBase64(pngData, sizeof(pngData), pngSize)) {
+        OvLog("[SOLACE] logo base64 decode failed");
+        return;
+    }
+    int width = 0, height = 0, channels = 0;
+    unsigned char* rgba = stbi_load_from_memory(pngData, (int)pngSize, &width, &height, &channels, 4);
+    if (!rgba || width <= 0 || height <= 0) {
+        OvLog("[SOLACE] logo PNG decode failed");
+        if (rgba) stbi_image_free(rgba);
+        return;
+    }
+    g_solaceLogoTexture = OvGnm::MakeTexturePersistent(rgba, width, height);
+    stbi_image_free(rgba);
+    if (!g_solaceLogoTexture) OvLog("[SOLACE] logo GPU texture upload failed");
+    else OvLog("[SOLACE] logo texture ready %dx%d", width, height);
+}
+static void DrawSolaceLogo(ImDrawList* dl, ImVec2 min, ImVec2 max, int alpha) {
+    if (!g_solaceLogoTexture) return;
+    dl->AddImage((ImTextureID)(intptr_t)g_solaceLogoTexture, min, max,
+        ImVec2(0.0f, 0.0f), ImVec2(1.0f, 1.0f), IM_COL32(255,255,255,alpha));
+}
 static bool g_open = false;
 static int g_page = PAGE_HOME;
 static int g_sel = 0;
@@ -423,8 +474,9 @@ static void DrawSubmenu(ImDrawList* dl, const ImVec2& menuPos, float menuW,
     dl->AddRectFilled(ImVec2(x+1.0f*scale,y+headerH-8.0f*scale),
         ImVec2(x+menuW-1.0f*scale,y+headerH),C(13,14,17,(int)(252*a)));
 
-    DrawRailIcon(dl,page,ImVec2(x+22.0f*scale,y+29.0f*scale),18.0f*scale,C(238,239,242,alpha));
-    dl->AddText(ImGui::GetFont(),19.0f*scale,ImVec2(x+42.0f*scale,y+18.0f*scale),
+    DrawSolaceLogo(dl,ImVec2(x+10.0f*scale,y+10.0f*scale),
+        ImVec2(x+38.0f*scale,y+45.0f*scale),alpha);
+    dl->AddText(ImGui::GetFont(),19.0f*scale,ImVec2(x+46.0f*scale,y+18.0f*scale),
         C(245,245,247,alpha),kVisualCategories[page]);
     dl->AddLine(ImVec2(x+10.0f*scale,y+headerH),ImVec2(x+menuW-10.0f*scale,y+headerH),
         C(72,74,80,(int)(145*a)),1.0f*scale);
@@ -522,7 +574,9 @@ static void DrawMenu(uint32_t w,uint32_t h) {
         ImVec2(p.x+actualW-1.0f*scale,p.y+headerH),C(13,14,17,252),8.0f*scale);
     dl->AddRectFilled(ImVec2(p.x+1.0f*scale,p.y+headerH-8.0f*scale),
         ImVec2(p.x+actualW-1.0f*scale,p.y+headerH),C(13,14,17,252));
-    dl->AddText(ImGui::GetFont(),21.0f*scale,ImVec2(p.x+16.0f*scale,p.y+17.0f*scale),
+    DrawSolaceLogo(dl,ImVec2(p.x+12.0f*scale,p.y+9.0f*scale),
+        ImVec2(p.x+42.0f*scale,p.y+46.0f*scale),rootAlpha);
+    dl->AddText(ImGui::GetFont(),21.0f*scale,ImVec2(p.x+50.0f*scale,p.y+17.0f*scale),
         C(245,245,248,rootAlpha),"SOLACE");
 
     // Search field is visible but deliberately not part of D-pad selection.
@@ -804,6 +858,7 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t,bool touchActive,uint16_t touchX
 }
 ImDrawData* Frame(uint32_t w,uint32_t h) {
     if(!OvGnm::FontTexture()) return nullptr;
+    EnsureSolaceLogoTexture();
     LockToast();
     const bool hasToast=g_toast[0]!=0;
     UnlockToast();
