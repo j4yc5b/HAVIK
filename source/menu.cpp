@@ -664,13 +664,13 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t,bool touchActive,uint16_t touchX
     g_prevButtons=buttons;
 
     if(!g_open) {
-        const uint32_t combo=OV_BTN_DOWN|OV_BTN_CROSS;
+        const uint32_t combo=OV_BTN_R3|OV_BTN_R1;
         if((buttons&combo)==combo && (prev&combo)!=combo) {
             g_open=true; g_submenu=-1; g_submenuDraw=-1; g_subAnim=0.0f;
             g_sel=0; g_selectionVisual=0.0f; g_selectionTarget=0;
             g_subSel=0; g_subSelectionVisual=0.0f;
             g_circleTracking=false; g_circleLongFired=false; g_dragTouching=false;
-            OvLog("[HAVIK] menu opened (D-pad Down + X)");
+            OvLog("[HAVIK] menu opened (R3 + R1)");
             return combo;
         }
         return 0;
@@ -772,20 +772,23 @@ ImDrawData* Frame(uint32_t w,uint32_t h) {
     io.DisplaySize=ImVec2((float)w,(float)h); io.DeltaTime=1.0f/60.0f;
     io.Fonts->SetTexID((ImTextureID)(intptr_t)OvGnm::FontTexture());
     const float target=g_open?1.0f:0.0f;
-    // Move one row at a time; wrap across the adjacent edge instead of jumping.
+    if(g_sel<0) g_sel=0; if(g_sel>11) g_sel=11;
     if(g_sel!=g_selectionTarget) g_selectionTarget=g_sel;
-    float selectionGoal=(float)g_selectionTarget;
-    if(selectionGoal-g_selectionVisual>6.0f) selectionGoal-=12.0f;
-    else if(selectionGoal-g_selectionVisual< -6.0f) selectionGoal+=12.0f;
+    const float selectionGoal=(float)g_selectionTarget;
     const float selectionStep=1.0f-expf(-io.DeltaTime*18.0f);
     g_selectionVisual+=(selectionGoal-g_selectionVisual)*selectionStep;
+    if(g_selectionVisual<0.0f) g_selectionVisual=0.0f;
+    if(g_selectionVisual>11.0f) g_selectionVisual=11.0f;
     if(fabsf(selectionGoal-g_selectionVisual)<0.002f) g_selectionVisual=selectionGoal;
     const float speed=io.DeltaTime*9.0f;
     const float toggleStep=1.0f-expf(-io.DeltaTime*15.0f);
     const float subTarget=g_submenu>=0?1.0f:0.0f;
     g_subAnim+=(subTarget-g_subAnim)*(1.0f-expf(-io.DeltaTime*12.0f));
     const float subSelStep=1.0f-expf(-io.DeltaTime*18.0f);
+    if(g_subSel<0) g_subSel=0; if(g_subSel>=kSubItemCount) g_subSel=kSubItemCount-1;
     g_subSelectionVisual+=(float(g_subSel)-g_subSelectionVisual)*subSelStep;
+    if(g_subSelectionVisual<0.0f) g_subSelectionVisual=0.0f;
+    if(g_subSelectionVisual>(float)(kSubItemCount-1)) g_subSelectionVisual=(float)(kSubItemCount-1);
     if(fabsf(float(g_subSel)-g_subSelectionVisual)<0.002f) g_subSelectionVisual=float(g_subSel);
     if(g_submenu<0 && g_subAnim<0.006f) g_submenuDraw=-1;
     for(int p=0;p<12;p++) for(int i=0;i<kSubItemCount;i++) {
