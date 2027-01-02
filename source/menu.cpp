@@ -401,7 +401,10 @@ static void DrawSubmenu(ImDrawList* dl, const ImVec2& menuPos, float menuW,
     const float footerH=34.0f*scale;
     const float footerY=py+menuH-footerH;
     const float rowsY=py+headerH+sectionH;
-    const float rowH=(footerY-rowsY)/(float)kSubItemCount;
+    // Pack the six controls into a centered group with a smaller gap between buttons.
+    const float rowPitch=fminf(48.0f*scale,(footerY-rowsY)/(float)kSubItemCount);
+    const float groupH=rowPitch*(float)kSubItemCount;
+    const float groupY=rowsY+((footerY-rowsY)-groupH)*0.5f;
 
     // Match the main menu's panel, violet header, section strip and footer.
     dl->AddRectFilled(ImVec2(px,py),ImVec2(px+menuW,py+menuH),C(5,5,7,alpha),9.0f*scale);
@@ -433,7 +436,7 @@ static void DrawSubmenu(ImDrawList* dl, const ImVec2& menuPos, float menuW,
     // Keep the six submenu entries spaced evenly, but make each selectable
     // row the same compact height as a main-menu row.
     const float buttonH=32.0f*scale;
-    const float highlightY=rowsY+(float)g_subSel*rowH+(rowH-buttonH)*0.5f;
+    const float highlightY=groupY+(float)g_subSel*rowPitch+(rowPitch-buttonH)*0.5f;
     dl->AddRectFilled(ImVec2(px+5.0f*scale,highlightY),
         ImVec2(px+menuW-5.0f*scale,highlightY+buttonH),C(91,28,137,alpha),4.0f*scale);
     dl->AddRect(ImVec2(px+5.0f*scale,highlightY),
@@ -442,15 +445,15 @@ static void DrawSubmenu(ImDrawList* dl, const ImVec2& menuPos, float menuW,
         ImVec2(px+menuW-5.0f*scale,highlightY+buttonH-5.0f*scale),C(153,57,255,alpha),1.5f*scale);
 
     for(int i=0;i<kSubItemCount;i++) {
-        const float ry=rowsY+(float)i*rowH;
-        const float buttonY=ry+(rowH-buttonH)*0.5f;
+        const float ry=groupY+(float)i*rowPitch;
+        const float buttonY=ry+(rowPitch-buttonH)*0.5f;
         const bool selected=(i==g_subSel);
-        dl->AddText(ImVec2(px+14.0f*scale,ry+(rowH-13.0f*scale)*0.5f),
+        dl->AddText(ImVec2(px+14.0f*scale,ry+(rowPitch-13.0f*scale)*0.5f),
             selected?C(255,255,255,alpha):C(221,221,225,alpha),kSubLabels[i]);
 
         if(i==3 || i==5) {
             const float trackW=58.0f*scale, trackH=3.0f*scale;
-            const float tx=px+menuW-trackW-14.0f*scale, ty=ry+rowH*0.5f;
+            const float tx=px+menuW-trackW-14.0f*scale, ty=ry+rowPitch*0.5f;
             dl->AddRectFilled(ImVec2(tx,ty),ImVec2(tx+trackW,ty+trackH),C(67,55,78,alpha),1.5f*scale);
             const float value=g_subSliderAnim[page][i];
             dl->AddRectFilled(ImVec2(tx,ty),ImVec2(tx+trackW*value,ty+trackH),
@@ -466,8 +469,8 @@ static void DrawSubmenu(ImDrawList* dl, const ImVec2& menuPos, float menuW,
                 C(174,105,231,(int)(255.0f*fill*g_subAnim)),1.0f*scale);
         }
         if(!selected)
-            dl->AddLine(ImVec2(px+12.0f*scale,ry+rowH),
-                ImVec2(px+menuW-10.0f*scale,ry+rowH),C(23,23,27,(int)(220*g_subAnim)),0.7f*scale);
+            dl->AddLine(ImVec2(px+12.0f*scale,ry+rowPitch),
+                ImVec2(px+menuW-10.0f*scale,ry+rowPitch),C(23,23,27,(int)(220*g_subAnim)),0.7f*scale);
     }
 
     const float chevronY=footerY-13.0f*scale, cx=px+menuW*0.5f;
