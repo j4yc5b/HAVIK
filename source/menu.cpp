@@ -487,7 +487,7 @@ static void DrawReferenceParticles(ImDrawList* dl,float x,float y,float w,float 
     for(int i=0;i<40;i++) {
         const float seed=(float)i;
         const float fx=fmodf(seed*0.7548777f+0.13f+sinf(seed*1.71f)*0.11f+t*(0.00378f+(i%4)*0.000525f),1.0f);
-        const float fy=fmodf(seed*0.5698403f+0.27f+cosf(seed*1.23f)*0.09f+t*(0.00378f+(i%3)*0.000462f),1.0f);
+        const float fy=fmodf(seed*0.5698403f+0.27f+cosf(seed*1.23f)*0.09f+t*(0.01323f+(i%3)*0.001617f),1.0f);
         const float px=x+fx*w, py=y+fy*h;
         const int a=(int)((i%9==0?78.0f:(i%3==0?48.0f:30.0f))*(alpha/255.0f));
         const float r=(i%11==0)?1.85f:((i%4==0)?1.45f:1.10f);
