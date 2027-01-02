@@ -672,18 +672,23 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t,bool touchActive,uint16_t touchX
             g_submenu=-1;
             g_submenuDraw=-1;
             g_subAnim=0.0f;
-            g_sel=3;
-            g_selectionVisual=3.0f;
-            g_selectionTarget=3;
+            g_sel=0;
+            g_selectionVisual=0.0f;
+            g_selectionTarget=0;
+            g_subSel=0;
+            g_subSelectionVisual=0.0f;
             g_circleTracking=false;
             g_circleLongFired=false;
             g_dragTouching=false;
-            OvNotify("HAVIK opened");
             OvLog("[HAVIK] menu opened (D-pad Down + X)");
-            return 0xFFFFFFFFu;
+            return combo;
         }
         return 0;
     }
+
+    // Only consume controls HAVIK currently owns. Unused game controls pass through.
+    const uint32_t menuUsed=OV_BTN_UP|OV_BTN_DOWN|OV_BTN_CROSS|OV_BTN_CIRCLE|OV_BTN_TOUCHPAD|
+        (g_submenu>=0 ? (OV_BTN_LEFT|OV_BTN_RIGHT) : 0u);
 
     if(buttons&OV_BTN_CIRCLE) {
         if(!g_circleTracking) {
@@ -695,31 +700,28 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t,bool touchActive,uint16_t touchX
             g_open=false;
             g_circleLongFired=true;
             g_dragTouching=false;
-            OvNotify("HAVIK closed");
             OvLog("[HAVIK] menu closed (Circle hold)");
         }
-        return 0xFFFFFFFFu;
+        return OV_BTN_CIRCLE;
     }
     if(g_circleTracking) {
         if(!g_circleLongFired) {
             if(g_submenu>=0) {
                 g_submenu=-1;
-                OvNotify("Back");
-                OvLog("[HAVIK] submenu closed (Circle tap)");
+                OvLog("[HAVIK] submenu back (Circle tap)");
             } else {
                 g_open=false;
-                OvNotify("HAVIK closed");
                 OvLog("[HAVIK] menu closed (Circle tap)");
             }
         }
         g_circleTracking=false;
         g_circleDownAt=0;
         g_circleLongFired=false;
-        return 0xFFFFFFFFu;
+        return OV_BTN_CIRCLE;
     }
-    if(!g_open) return 0xFFFFFFFFu;
+    if(!g_open) return 0;
     if((g_submenu>=0 && g_subAnim<0.96f) || (g_submenu<0 && g_subAnim>0.04f))
-        return 0xFFFFFFFFu;
+        return menuUsed;
 
     const uint64_t touchNow=sceKernelGetProcessTime();
     if(pressed&OV_BTN_TOUCHPAD) {
@@ -728,27 +730,24 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t,bool touchActive,uint16_t touchX
             g_touchClickPending=false;
             g_dragTouching=false;
             if(g_dragMode) {
-                const float dragW=560.0f;
+                const float dragW=440.0f, dragH=520.0f;
                 float fitW=(float)g_screenW*0.90f/dragW;
-                float fitH=(float)g_screenH*0.90f/512.0f;
+                float fitH=(float)g_screenH*0.90f/dragH;
                 float scale=fminf(1.0f,fminf(fitW,fitH));
                 if(scale<0.55f) scale=0.55f;
                 if(!g_menuPositioned) {
                     g_menuX=((float)g_screenW-dragW*scale)*0.5f;
-                    g_menuY=((float)g_screenH-512.0f*scale)*0.5f;
+                    g_menuY=((float)g_screenH-dragH*scale)*0.5f;
                 }
                 g_menuPositioned=true;
-                OvNotify("Touchpad drag enabled");
-                OvLog("[HAVIK] touchpad drag enabled");
             } else {
-                OvNotify("Menu position locked");
                 OvLog("[HAVIK] touchpad drag disabled");
             }
         } else {
             g_touchClickPending=true;
             g_touchClickAt=touchNow;
         }
-        return 0xFFFFFFFFu;
+        return OV_BTN_TOUCHPAD;
     }
     if(g_touchClickPending && touchNow-g_touchClickAt>350000) g_touchClickPending=false;
 
@@ -776,9 +775,13 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t,bool touchActive,uint16_t touchX
         if(nav&OV_BTN_LEFT) {
             if(g_subSel==3 || g_subSel==5)
                 g_subSliders[g_submenu][g_subSel]=fmaxf(0.0f,g_subSliders[g_submenu][g_subSel]-0.05f);
+            else
+                g_subValues[g_submenu][g_subSel]=false;
         } else if(nav&OV_BTN_RIGHT) {
             if(g_subSel==3 || g_subSel==5)
                 g_subSliders[g_submenu][g_subSel]=fminf(1.0f,g_subSliders[g_submenu][g_subSel]+0.05f);
+            else
+                g_subValues[g_submenu][g_subSel]=true;
         }
         if(pressed&OV_BTN_CROSS) {
             if(g_subSel!=3 && g_subSel!=5)
@@ -791,11 +794,11 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t,bool touchActive,uint16_t touchX
             g_submenu=g_sel;
             g_submenuDraw=g_sel;
             g_subSel=0;
+            g_subSelectionVisual=0.0f;
             g_subAnim=0.0f;
-            OvNotify("%s opened",kVisualCategories[g_submenu]);
         }
     }
-    return 0xFFFFFFFFu;
+    return menuUsed;
 }
 ImDrawData* Frame(uint32_t w,uint32_t h) {
     if(!OvGnm::FontTexture()) return nullptr;
