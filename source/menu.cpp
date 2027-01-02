@@ -530,22 +530,6 @@ static const char* kVisualDescriptions[12] = {
     "Lua section overview.",
     "HAVIK interface settings."
 };
-static const char* kExperimentalSpawnRows[6] = {
-    "Spawn vehicle  /  EXPERIMENTAL",
-    "Script execution bridge",
-    "Vehicle model selection",
-    "Spawn position validation",
-    "Story Mode only",
-    "Runtime verification"
-};
-static const char* kExperimentalSpawnStatus[6] = {
-    "NOT CONNECTED",
-    "NOT VERIFIED",
-    "NOT CONFIGURED",
-    "NOT VERIFIED",
-    "OFFLINE TEST ONLY",
-    "AWAITING PS4 TEST"
-};
 
 static void DrawSubmenu(ImDrawList* dl, const ImVec2& menuPos, float menuW, float menuY,
                         float menuH, float scale, float rowsY, float rowH, uint32_t screenW) {
@@ -576,17 +560,11 @@ static void DrawSubmenu(ImDrawList* dl, const ImVec2& menuPos, float menuW, floa
             dl->AddRectFilled(ra,rb,C(88,43,126,(int)(210*g_subAnim)),3.5f*scale);
             dl->AddRect(ra,rb,C(184,126,226,(int)(150*g_subAnim)),3.5f*scale,0,0.8f*scale);
         }
-        const char* rowLabel = drawPage==3 ? kExperimentalSpawnRows[i] :
-            (drawPage==6 && i==4) ? "Money amount" :
+        const char* rowLabel = (drawPage==6 && i==4) ? "Money amount" :
             (drawPage==11 && i==0) ? "Remember submenu selection" : kSubLabels[i];
         dl->AddText(ImVec2(px+16.0f*scale,ry+((rowHSub-16.0f*scale)*0.5f)),
             C(i==g_subSel?255:213,i==g_subSel?250:205,i==g_subSel?255:222,alpha),rowLabel);
-        if(drawPage==3) {
-            const char* state=kExperimentalSpawnStatus[i];
-            const ImVec2 stateSize=ImGui::CalcTextSize(state);
-            dl->AddText(ImVec2(px+panelW-stateSize.x-14.0f*scale,ry+((rowHSub-16.0f*scale)*0.5f)),
-                C(211,164,244,alpha),state);
-        } else if(drawPage==11 && i==0) {
+        if(drawPage==11 && i==0) {
             const char* state=g_values[PAGE_SETTINGS][4]?"ON":"OFF";
             const ImVec2 stateSize=ImGui::CalcTextSize(state);
             dl->AddText(ImVec2(px+panelW-stateSize.x-14.0f*scale,ry+7.0f*scale),C(220,180,255,alpha),state);
@@ -613,8 +591,7 @@ static void DrawSubmenu(ImDrawList* dl, const ImVec2& menuPos, float menuW, floa
             }
         }
     }
-    const char* hint=drawPage==3?"EXPERIMENTAL  /  SPAWN BRIDGE NOT VERIFIED":
-        (drawPage==11 && g_subSel==0)?"X TOGGLE   REMEMBER SELECTION":"X TOGGLE   LEFT/RIGHT ADJUST";
+    const char* hint=(drawPage==11 && g_subSel==0)?"X TOGGLE   REMEMBER SELECTION":"X TOGGLE   LEFT/RIGHT ADJUST";
     const ImVec2 hs=ImGui::CalcTextSize(hint);
     dl->AddText(ImVec2(px+(panelW-hs.x*scale)*0.5f,py+panelH-17.0f*scale),
         C(163,146,181,(int)(alpha*0.9f)),hint);
@@ -998,12 +975,6 @@ uint32_t OnPad(uint32_t buttons,uint8_t,uint8_t,bool touchActive,uint16_t touchX
             if(g_subSel==3||g_subSel==5) { float& v=g_subSliders[g_submenu][g_subSel]; v=fminf(1.0f,v+0.05f); }
         }
         if(pressed&OV_BTN_CROSS) {
-            if(g_submenu==3) {
-                // Keep the controller callback free of additional synchronous file I/O.
-                // This is a UI-only placeholder; it intentionally performs no spawn call.
-                OvNotify("Experimental spawner: script bridge is not verified; no vehicle spawned");
-                return 0xFFFFFFFFu;
-            }
             if(g_submenu==6 && g_subSel==4) {
                 OpenAmountKeyboard();
                 return 0xFFFFFFFFu;
