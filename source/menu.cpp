@@ -684,7 +684,7 @@ static const MenuItem kTeleportItems[] = { SOLACE_A("Waypoint"), SOLACE_B("Saved
 static const MenuItem kWorldTime[] = { SOLACE_S("Hour"), SOLACE_S("Minute"), SOLACE_T("Freeze Time"), SOLACE_A("Reset Time") };
 static const MenuItem kWorldWeather[] = { SOLACE_A("Clear"), SOLACE_A("Cloudy"), SOLACE_A("Overcast"), SOLACE_A("Rain"), SOLACE_A("Thunder"), SOLACE_A("Snow") };
 static const MenuItem kWorldItems[] = { SOLACE_B("Time", kWorldTime), SOLACE_B("Weather", kWorldWeather), SOLACE_T("Environment Effects"), SOLACE_A("Map Information") };
-static const MenuItem kMiscItems[] = { SOLACE_T("Show FPS"), SOLACE_T("Show Coordinates"), SOLACE_T("Custom Notifications"), SOLACE_T("Compact HUD"), SOLACE_T("Camera Hints"), SOLACE_A("Clear Notifications") };
+static const MenuItem kMiscItems[] = { SOLACE_T("Show FPS"), SOLACE_T("Show Coordinates"), SOLACE_T("Custom Notifications"), SOLACE_T("Compact HUD"), SOLACE_T("Camera Hints") };
 static const MenuItem kScriptItems[] = { SOLACE_A("Installed Scripts"), SOLACE_A("Script Settings"), SOLACE_A("Reload Script List"), SOLACE_T("Enable Scripts") };
 static const MenuItem kSettingsInterface[] = { SOLACE_T("Compact Menu"), SOLACE_T("Show Background Particles"), SOLACE_T("Show Selection Highlight"), SOLACE_T("Show Tooltips"), SOLACE_A("Reset Interface Layout") };
 static const MenuItem kSettingsController[] = { SOLACE_T("Controller Navigation"), SOLACE_T("Vibration"), SOLACE_T("Hold Circle to Close"), SOLACE_A("Reset Controller Settings") };
@@ -1068,8 +1068,29 @@ static bool HandleSafeMenuAction(const char* label) {
         LoadConfig();
         return true;
     }
-    if(strcmp(label,"Reset Interface")==0) {
+    if(strcmp(label,"Reset Interface")==0 || strcmp(label,"Reset All Settings")==0) {
         ResetAll();
+        return true;
+    }
+    if(strcmp(label,"Reset Interface Layout")==0) {
+        g_menuPositioned=false;
+        g_dragMode=false;
+        g_menuX=0.0f;
+        g_menuY=0.0f;
+        memset(g_levelScroll,0,sizeof(g_levelScroll));
+        memset(g_levelSelectionVisual,0,sizeof(g_levelSelectionVisual));
+        OvNotify("Interface layout reset");
+        return true;
+    }
+    if(strcmp(label,"Reset Controller Settings")==0) {
+        memset(g_levelValues[2],0,sizeof(g_levelValues[2]));
+        memset(g_levelSliders[2],0,sizeof(g_levelSliders[2]));
+        g_navHeldButton=0;
+        g_navNextAt=0;
+        g_navHeldAt=0;
+        g_circleTracking=false;
+        g_circleLongFired=false;
+        OvNotify("Controller settings reset");
         return true;
     }
     if(strcmp(label,"Clear Notifications")==0) {
