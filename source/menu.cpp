@@ -482,13 +482,13 @@ static const char* kVisualDescriptions[12] = {
 };
 static void DrawReferenceParticles(ImDrawList* dl,float x,float y,float w,float h,int alpha) {
     const float t=(float)sceKernelGetProcessTime()/1000000.0f;
-    for(int i=0;i<30;i++) {
+    for(int i=0;i<17;i++) {
         const float seed=(float)i;
-        float fx=fmodf(seed*0.6180339f+0.13f+t*(0.004f+(i%4)*0.0007f),1.0f);
-        float fy=fmodf(seed*0.4142135f+0.27f+t*(0.002f+(i%3)*0.0005f),1.0f);
+        float fx=fmodf(seed*0.7548777f+0.13f+sinf(seed*1.71f)*0.11f+t*(0.0018f+(i%4)*0.00025f),1.0f);
+        float fy=fmodf(seed*0.5698403f+0.27f+cosf(seed*1.23f)*0.09f+t*(0.0011f+(i%3)*0.00018f),1.0f);
         const float px=x+fx*w, py=y+fy*h;
-        const int a=(int)((i%5==0?105.0f:58.0f)*(alpha/255.0f));
-        const float r=(i%7==0)?1.7f:1.1f;
+        const int a=(int)((i%6==0?68.0f:31.0f)*(alpha/255.0f));
+        const float r=(i%7==0)?1.15f:0.72f;
         dl->AddCircleFilled(ImVec2(px,py),r,C(235,237,241,a),8);
     }
 }
@@ -505,32 +505,32 @@ static void DrawSubmenu(ImDrawList* dl,const ImVec2& menuPos,float menuW,float m
     const float a=g_subAnim;
     const int alpha=(int)(255.0f*a);
     const float x=menuPos.x,y=menuPos.y;
-    const float panelH=310.0f*scale;
-    const float headerH=48.0f*scale,footerH=32.0f*scale;
-    const float rowH=37.0f*scale;
+    const float panelH=282.0f*scale;
+    const float headerH=42.0f*scale,footerH=30.0f*scale;
+    const float rowH=32.0f*scale;
     const float listTop=y+headerH+4.0f*scale;
     const float listBottom=listTop+kSubItemCount*rowH;
-    const float helpY=y+panelH+9.0f*scale,helpH=76.0f*scale;
+    const float helpY=y+panelH+7.0f*scale,helpH=58.0f*scale;
 
     dl->AddRectFilled(ImVec2(x,y),ImVec2(x+menuW,y+panelH),C(8,8,9,(int)(250*a)),9.0f*scale);
     dl->AddRect(ImVec2(x,y),ImVec2(x+menuW,y+panelH),C(45,47,51,(int)(175*a)),9.0f*scale,0,1.0f*scale);
     dl->AddRectFilled(ImVec2(x+1,y+1),ImVec2(x+menuW-1,y+headerH),C(12,13,15,(int)(250*a)),8.0f*scale);
     DrawReferenceParticles(dl,x+3,y+3,menuW-6,panelH-6,alpha);
 
-    DrawSolaceLogo(dl,ImVec2(x+13.0f*scale,y+10.0f*scale),
-        ImVec2(x+37.0f*scale,y+38.0f*scale),alpha);
-    dl->AddText(ImGui::GetFont(),19.0f*scale,ImVec2(x+47.0f*scale,y+14.0f*scale),
+    DrawSolaceLogo(dl,ImVec2(x+11.0f*scale,y+7.0f*scale),
+        ImVec2(x+33.0f*scale,y+34.0f*scale),alpha);
+    dl->AddText(ImGui::GetFont(),17.0f*scale,ImVec2(x+42.0f*scale,y+11.0f*scale),
         C(239,240,242,alpha),kVisualCategories[page]);
 
     dl->PushClipRect(ImVec2(x+5,listTop),ImVec2(x+menuW-5,listBottom),true);
     const float selectedY=listTop+g_subSelectionVisual*rowH;
-    dl->AddRectFilled(ImVec2(x+9.0f*scale,selectedY+1.0f*scale),
-        ImVec2(x+menuW-9.0f*scale,selectedY+rowH-2.0f*scale),C(246,247,248,alpha),5.0f*scale);
+    dl->AddRectFilled(ImVec2(x+6.0f*scale,selectedY+1.0f*scale),
+        ImVec2(x+menuW-6.0f*scale,selectedY+rowH-2.0f*scale),C(246,247,248,alpha),5.0f*scale);
     for(int i=0;i<kSubItemCount;i++) {
         const float ry=listTop+i*rowH;
         const bool selected=(i==g_subSel);
         const ImU32 text=selected?C(22,23,25,alpha):C(194,196,201,(int)(225*a));
-        dl->AddText(ImVec2(x+17.0f*scale,ry+9.0f*scale),text,kSubLabels[i]);
+        dl->AddText(ImGui::GetFont(),15.5f*scale,ImVec2(x+15.0f*scale,ry+(rowH-15.5f*scale)*0.5f),text,kSubLabels[i]);
         const float right=x+menuW-18.0f*scale;
         if(i==3||i==5) {
             const float value=g_subSliderAnim[page][i];
@@ -567,12 +567,12 @@ static void DrawSubmenu(ImDrawList* dl,const ImVec2& menuPos,float menuW,float m
         C(45,47,51,(int)(165*a)),8.0f*scale,0,1.0f*scale);
     DrawReferenceParticles(dl,x+3,helpY+3,menuW-6,helpH-6,alpha);
     const char* line1=(g_subSel==3||g_subSel==5)?"LEFT / RIGHT  -  ADJUST VALUE":"X  -  TOGGLE OPTION";
-    dl->AddText(ImVec2(x+16.0f*scale,helpY+13.0f*scale),C(203,205,210,alpha),line1);
-    dl->AddText(ImVec2(x+16.0f*scale,helpY+39.0f*scale),C(203,205,210,alpha),
+    dl->AddText(ImGui::GetFont(),13.0f*scale,ImVec2(x+13.0f*scale,helpY+9.0f*scale),C(203,205,210,alpha),line1);
+    dl->AddText(ImGui::GetFont(),12.0f*scale,ImVec2(x+13.0f*scale,helpY+31.0f*scale),C(203,205,210,alpha),
         "CIRCLE  -  BACK     HOLD CIRCLE  -  CLOSE");
 }
 static void DrawMenu(uint32_t w,uint32_t h) {
-    const float baseW=440.0f,baseH=520.0f;
+    const float baseW=400.0f,baseH=520.0f;
     const float fitW=(float)w*0.90f/baseW,fitH=(float)h*0.90f/baseH;
     float scale=fminf(1.0f,fminf(fitW,fitH));
     if(scale<0.55f) scale=0.55f;
@@ -599,7 +599,7 @@ static void DrawMenu(uint32_t w,uint32_t h) {
 
     ImDrawList* dl=ImGui::GetWindowDrawList();
     const ImVec2 p=ImGui::GetWindowPos();
-    const float headerH=49.0f*scale,footerH=32.0f*scale;
+    const float headerH=42.0f*scale,footerH=30.0f*scale;
     const float listTop=p.y+headerH+3.0f*scale;
     const float listBottom=p.y+mh-footerH-3.0f*scale;
     const float rowH=(listBottom-listTop)/12.0f;
@@ -611,15 +611,15 @@ static void DrawMenu(uint32_t w,uint32_t h) {
         C(12,13,15,(int)(250.0f*(1.0f-g_subAnim))),8.0f*scale);
     DrawReferenceParticles(dl,p.x+3,p.y+3,mw-6,mh-6,rootAlpha);
 
-    DrawSolaceLogo(dl,ImVec2(p.x+13.0f*scale,p.y+10.0f*scale),
-        ImVec2(p.x+37.0f*scale,p.y+38.0f*scale),rootAlpha);
-    dl->AddText(ImGui::GetFont(),20.0f*scale,ImVec2(p.x+47.0f*scale,p.y+13.0f*scale),
+    DrawSolaceLogo(dl,ImVec2(p.x+11.0f*scale,p.y+7.0f*scale),
+        ImVec2(p.x+33.0f*scale,p.y+34.0f*scale),rootAlpha);
+    dl->AddText(ImGui::GetFont(),18.0f*scale,ImVec2(p.x+42.0f*scale,p.y+10.0f*scale),
         C(239,240,242,rootAlpha),"SOLACE");
 
     dl->PushClipRect(ImVec2(p.x+4,listTop),ImVec2(p.x+mw-4,listBottom),true);
     const float selectedY=listTop+g_selectionVisual*rowH;
-    dl->AddRectFilled(ImVec2(p.x+9.0f*scale,selectedY+1.0f*scale),
-        ImVec2(p.x+mw-9.0f*scale,selectedY+rowH-2.0f*scale),C(246,247,248,rootAlpha),5.0f*scale);
+    dl->AddRectFilled(ImVec2(p.x+6.0f*scale,selectedY+1.0f*scale),
+        ImVec2(p.x+mw-6.0f*scale,selectedY+rowH-2.0f*scale),C(246,247,248,rootAlpha),5.0f*scale);
     for(int i=0;i<12;i++) {
         const float ry=listTop+i*rowH;
         const bool selected=(i==g_sel);
@@ -901,11 +901,11 @@ ImDrawData* Frame(uint32_t w,uint32_t h) {
     if(g_selectionVisual<0.0f) g_selectionVisual=0.0f;
     if(g_selectionVisual>11.0f) g_selectionVisual=11.0f;
     if(fabsf(selectionGoal-g_selectionVisual)<0.002f) g_selectionVisual=selectionGoal;
-    const float speed=io.DeltaTime*9.0f;
+    const float speed=io.DeltaTime*6.0f;
     const float toggleStep=1.0f-expf(-io.DeltaTime*15.0f);
     const float subTarget=g_submenu>=0?1.0f:0.0f;
-    g_subAnim+=(subTarget-g_subAnim)*(1.0f-expf(-io.DeltaTime*12.0f));
-    const float subSelStep=1.0f-expf(-io.DeltaTime*18.0f);
+    g_subAnim+=(subTarget-g_subAnim)*(1.0f-expf(-io.DeltaTime*7.0f));
+    const float subSelStep=1.0f-expf(-io.DeltaTime*12.0f);
     if(g_subSel<0) g_subSel=0; if(g_subSel>=kSubItemCount) g_subSel=kSubItemCount-1;
     g_subSelectionVisual+=(float(g_subSel)-g_subSelectionVisual)*subSelStep;
     if(g_subSelectionVisual<0.0f) g_subSelectionVisual=0.0f;
@@ -920,7 +920,7 @@ ImDrawData* Frame(uint32_t w,uint32_t h) {
         if(fabsf(g_subSliders[p][i]-g_subSliderAnim[p][i])<0.002f) g_subSliderAnim[p][i]=g_subSliders[p][i];
     }
     g_toastDuration=g_selectors[PAGE_SETTINGS][5]==0?2.0f:g_selectors[PAGE_SETTINGS][5]==1?3.2f:5.0f;
-    g_pageAnim+=(1.0f-g_pageAnim)*(g_values[PAGE_SETTINGS][10]?1.0f:(1.0f-expf(-io.DeltaTime*13.0f)));
+    g_pageAnim+=(1.0f-g_pageAnim)*(g_values[PAGE_SETTINGS][10]?1.0f:(1.0f-expf(-io.DeltaTime*8.0f)));
     for(int p=0;p<PAGE_COUNT;p++) for(int i=0;i<12;i++) { const float goal=g_values[p][i]?1.0f:0.0f; g_toggleAnim[p][i]+=(goal-g_toggleAnim[p][i])*toggleStep; if(fabsf(goal-g_toggleAnim[p][i])<0.002f) g_toggleAnim[p][i]=goal; }
     g_openAnim+=(target-g_openAnim)*(g_values[PAGE_SETTINGS][10]?1.0f:((speed>1.0f)?1.0f:speed));
     ImGui::NewFrame();
