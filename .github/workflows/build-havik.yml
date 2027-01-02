@@ -1,4 +1,4 @@
-name: Build HAVIK SPRX
+name: Build SOLACE SPRX
 
 on:
   workflow_dispatch:
@@ -66,30 +66,30 @@ jobs:
           chmod +x build_linux.sh
           ./build_linux.sh
           test -s build/VansOverlay-Plugin-Base.sprx
-          cp build/VansOverlay-Plugin-Base.sprx build/HAVIK.sprx
-          test -s build/HAVIK.sprx
-          SIZE="$(stat -c %s build/HAVIK.sprx)"
+          cp build/VansOverlay-Plugin-Base.sprx build/Solace.sprx
+          test -s build/Solace.sprx
+          SIZE="$(stat -c %s build/Solace.sprx)"
           test "$SIZE" -gt 100000
           test "$SIZE" -lt 20000000
-          echo "HAVIK artifact size: $SIZE bytes"
-          sha256sum build/HAVIK.sprx
-          file build/HAVIK.sprx
+          echo "SOLACE artifact size: $SIZE bytes"
+          sha256sum build/Solace.sprx
+          file build/Solace.sprx
 
       - name: Upload HAVIK SPRX
         uses: actions/upload-artifact@v6
         with:
-          name: HAVIK-SPRX
-          path: build/HAVIK.sprx
+          name: SOLACE-SPRX
+          path: build/Solace.sprx
           if-no-files-found: error
 
-      - name: Publish HAVIK test release
+      - name: Publish SOLACE test release
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
           TAG="havik-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}-${GITHUB_SHA:0:7}"
-          gh release create "$TAG" build/HAVIK.sprx \
-            --title "HAVIK SPRX build ${GITHUB_RUN_NUMBER}" \
-            --notes "HAVIK visual-only menu update: compact 384x512 Cherax-inspired category-list layout with HAVIK branding, purple gradient header, black body, purple selected row and footer description. The menu is intentionally non-functional beyond navigation: open with D-pad Down + X; D-pad Up/Down moves the highlight; X does not activate rows; Circle closes. Double-click the touchpad to enable menu dragging, then double-click again to lock its position. The existing VansOverlay renderer and hook/build path are unchanged. PS4 Pro runtime testing is required." \
+          gh release create "$TAG" build/Solace.sprx \
+            --title "SOLACE SPRX build ${GITHUB_RUN_NUMBER}" \
+            --notes "SOLACE PS4 SPRX build. Includes the current SOLACE menu presentation update. Renderer and hook integration remain unchanged. PS4 Pro runtime testing is required." \
             --prerelease
