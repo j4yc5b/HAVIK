@@ -15,7 +15,7 @@ permissions:
   contents: write
 
 jobs:
-  build-havik:
+  build-solace:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -88,7 +88,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          TAG="havik-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}-${GITHUB_SHA:0:7}"
+          TAG="solace-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}-${GITHUB_SHA:0:7}"
           gh release create "$TAG" build/Solace.sprx \
             --title "SOLACE SPRX build ${GITHUB_RUN_NUMBER}" \
             --notes "SOLACE PS4 SPRX build. Includes the current SOLACE menu presentation update. Renderer and hook integration remain unchanged. PS4 Pro runtime testing is required." \
